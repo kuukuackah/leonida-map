@@ -64,6 +64,9 @@ textarea{min-height:70px;resize:vertical;font-size:14px}
 .sw input{width:18px;height:18px;accent-color:var(--acc)}
 .res button,.stop{display:flex;width:100%;text-align:left;justify-content:space-between;gap:8px;margin:4px 0;align-items:center}
 .res small,.stop small{color:var(--mut)}
+.qcats button{display:flex;width:100%;align-items:center;gap:8px;margin:4px 0;text-align:left}.qcats .blip{width:22px;height:22px;border-width:1.5px;flex:none}.qcats span{flex:1}.qcats .blip span{flex:none;font-size:12px}
+.qall{width:100%;margin:6px 0;background:var(--acc)!important;border-color:var(--acc)!important;color:#fff;font-weight:600}
+.qchip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ff4f7b22;border:1px solid var(--acc);border-radius:8px;padding:6px 6px 6px 10px;margin:6px 0;font-size:13px}.qchip button{min-height:30px;padding:2px 10px}
 .stop span{flex:1}
 .stop b{background:var(--acc);color:#fff;border-radius:10px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px}
 .big{font:600 36px/1 Oswald,sans-serif;margin:4px 0}
@@ -317,7 +320,19 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const defaults=()=>{S.seen=S.seen||{};cats.forEach(c=>{if(!S.seen[c.k]){S.seen[c.k]=1;if(c.off)S.off[c.k]=1}})};defaults();
 const all=()=>M.concat(D,S.pins.map(p=>({...p,k:p.k||'mine',d:p.d||'Added by you'})));
 const find=id=>all().find(m=>m.id===id);
-const vis=m=>!S.off[m.k]&&!(S.hide&&S.col[m.id]);
+// A search shown on the map (qf = matching ids) overrides the category switches until it's cleared
+let qf=null;
+const vis=m=>(qf?qf.has(m.id):!S.off[m.k])&&!(S.hide&&S.col[m.id]);
+// Everyday words people search with, per category
+const ALIAS={weapon:'gun guns firearm firearms arms rifle pistol shotgun smg ammu',range:'gun guns shooting',safebox:'money cash vault',towatm:'money cash atm',atm:'money cash',bank:'money cash heist vault',
+ payday:'money cash loan',loot:'box crate chest yellow',package:'drugs stash weed cocaine',vehicle:'car cars ride',wyman:'car cars',animal:'legendary hunt hunting',hunting:'animal animals hunt',
+ card:'cards',coin:'gold doubloon treasure',treasure:'gold money',fishing:'fish',transport:'bus train gas fuel',food:'eat drink bar restaurant',store:'shop shops clothes',door:'code keypad',
+ payphone:'phone phones',under:'underwater diving',book:'magazine magazines comics',event:'encounter encounters'};
+const hay=m=>(m.t+' '+cat(m.k).n+' '+(ALIAS[m.k]||'')+' '+(m.d||'')+' '+(m.set||'')+' '+(S.notes[m.id]||'')).toLowerCase();
+const words=q=>q.toLowerCase().split(/\s+/).filter(Boolean);
+// Each word must start a word in the text ("gun" finds guns and Gunsmith, not "begun")
+const rx=w=>w.map(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));
+const matches=q=>{const r=rx(words(q));return r.length?all().filter(m=>{const h=hay(m);return r.every(x=>x.test(h))}):[]};
 const near=(x,y)=>M.reduce((a,p)=>Math.hypot(x-p.x,y-p.y)<Math.hypot(x-a.x,y-a.y)?p:a).t;
 let placing=false,dev=false,resetArm=false;
 
@@ -442,14 +457,21 @@ function side(){
  results();
 }
 function results(){
- const q=$('q').value.trim().toLowerCase();
- if(!q){$('res').innerHTML='';return}
- const r=all().filter(m=>(m.t+' '+cat(m.k).n+' '+(S.notes[m.id]||'')).toLowerCase().includes(q)).slice(0,12);
- $('res').innerHTML=r.length?r.map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join(''):'<p class="note">Nothing matches.</p>';
+ const q=$('q').value.trim();
+ if(!q){$('res').innerHTML=qf?`<p class="qchip">Showing search on the map <button data-act="qclear">Clear</button></p>`:'';return}
+ const all_=matches(q),w=words(q),cs=cats.filter(c=>c.k!=='place'&&rx(w).every(x=>x.test(c.n+' '+(ALIAS[c.k]||''))));
+ const n={};all_.forEach(m=>n[m.k]=(n[m.k]||0)+1);
+ $('res').innerHTML=(qf?`<p class="qchip">Showing ${qf.size} on the map <button data-act="qclear">Clear</button></p>`:'')
+  +(cs.length?`<div class="qcats">${cs.map(c=>`<button data-act="only" data-id="${c.k}">${blip(c.k)}<span>Show all ${esc(c.n)}</span><small>${n[c.k]||0}</small></button>`).join('')}</div>`:'')
+  +(all_.length?`<button class="qall" data-act="qshow">Show all ${all_.length} matches on the map</button>`:'')
+  +(all_.length?all_.slice(0,30).map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join('')+(all_.length>30?`<p class="note">+ ${all_.length-30} more. Use “Show all” to see them on the map.</p>`:''):'<p class="note">Nothing matches.</p>');
 }
+// Fit the map around a set of markers
+const fitTo=ms=>{if(!ms.length)return;let a=[1e9,1e9,-1e9,-1e9];ms.forEach(m=>{a=[Math.min(a[0],m.x),Math.min(a[1],m.y),Math.max(a[2],m.x),Math.max(a[3],m.y)]});
+ const p=lnglat(a[0],a[1]),q=lnglat(a[2],a[3]);map.fitBounds([[p[0],q[1]],[q[0],p[1]]],{padding:60,maxZoom:ZO+4,duration:800});if(innerWidth<=760)panel(false)};
 function go(id){
  const m=find(id);if(!m)return;
- delete S.off[m.k];if(S.hide&&S.col[m.id])S.hide=false;
+ delete S.off[m.k];if(S.hide&&S.col[m.id])S.hide=false;if(qf&&!qf.has(id))qf.add(id);
  save();draw();
  map.flyTo({center:LL(m),zoom:Math.max(map.getZoom(),ZO+(m.k==='place'?2.5:4.2)),duration:900,essential:true});map.once('moveend',()=>openPin(id));
  if(innerWidth<=760)panel(false);
@@ -479,6 +501,9 @@ ${JSON.stringify(list,null,1)}
  open(u,'_blank','noopener');toast('Opening GitHub…')};
 
 function act(a,id){
+ if(a==='qshow'){const ms=matches($('q').value);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Showing ${ms.length} matches`);return}
+ if(a==='qclear'){qf=null;draw();toast('Showing your categories again');return}
+ if(a==='only'){qf=null;cats.forEach(c=>{if(c.k!=='place')S.off[c.k]=1});delete S.off[id];save();draw();fitTo(all().filter(m=>m.k===id));toast(`Showing ${cat(id).n}`);return}
  if(a==='col'){S.col[id]?delete S.col[id]:S.col[id]=1;save();draw();reopen(id);toast(S.col[id]?'Marked collected':'Unmarked')}
  else if(a==='route'){const i=S.route.indexOf(id);i<0?S.route.push(id):S.route.splice(i,1);save();drawRoute();side();reopen(id);toast(i<0?'Added to route':'Removed from route')}
  else if(a==='share')copy(location.href.split('#')[0]+'#m-'+id,'io');
