@@ -10,6 +10,8 @@ An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and
 | `tiles/{z}/{x}/{y}.jpg` | The official map cut into 512 px tiles (zoom 0–4) |
 | `map3d.jpg` | Smaller copy of the map used as the 3D view's texture |
 | `data/markers.json` | Shared markers that every visitor sees |
+| `data/open-gta6-map.json` | About 10,000 locations from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (CC BY 4.0), converted to this map |
+| `scripts/import-open-gta6-map.mjs` | Re-imports that file from their latest data |
 | `vercel.json` | Long-term caching for tiles; no caching for the data |
 | `scripts/validate-data.mjs` | Checks `data/*.json` (format, unique ids, categories, coordinates) |
 | `.github/` | Data check on every pull request, and the "Suggest a location" issue form |
@@ -32,7 +34,7 @@ python -m http.server 8000
 
 ## Adding loot locations
 
-Only add spots found in the game by you or a contributor. Never copy positions from other fan maps or guide sites.
+Only add spots found in the game by you or a contributor, or from a source whose licence allows reuse (credit it). Never copy positions from maps or guide sites that don't allow it.
 
 ### Your own finds
 
@@ -61,9 +63,24 @@ Each marker looks like this:
 ```
 
 - `id`: starts with `d-`, lowercase letters, digits and dashes. Never change an id once published, because players' progress is stored by id.
-- `k`: one of `card`, `under`, `waink`, `stunt`, `meteor`, `coin`, `book`, `animal`, `safe`, `store`.
+- `k`: a category key from `cats` in `index.html` (for example `card`, `under`, `waink`, `stunt`, `meteor`, `coin`, `book`, `loot`, `package`, `vehicle`, `safe`, `store`). The validator reads the list from there.
 - `x`, `y`: whole pixels on the map at 5869 × 8192 (zoom level 4), from the top-left corner.
-- `t`: name, up to 80 characters. `d` (optional): description, up to 200 characters. `set` (optional): card set name.
+- `t`: name, up to 80 characters. `d` (optional): description, up to 500 characters. `set` (optional): card set name.
+
+## Data from Open GTA 6 Map
+
+Most loot and activity locations come from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) by fbritoferreira and contributors, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The credit shows in the map corner and in each imported marker's card; keep it visible.
+
+Changes made: positions converted from their map units to this map's pixels (affine fit on the 25 highway shields printed on Rockstar's map, median error about 7 px), categories renamed or merged into this map's categories, long text shortened, places this map already has left out, screenshots not included.
+
+To refresh from their latest data:
+
+```
+node scripts/import-open-gta6-map.mjs
+node scripts/validate-data.mjs
+```
+
+Imported ids start with `d-ofm-` and are built from their ids, so players' progress survives a refresh.
 
 ## Notes
 

@@ -52,7 +52,7 @@ for (const f of files) {
 
     if (typeof o.t !== 'string' || !o.t.trim()) err('t (title) is required');
     else if (o.t.length > 80) err(`t is ${o.t.length} characters (max 80)`);
-    if (o.d !== undefined && (typeof o.d !== 'string' || o.d.length > 200)) err('d must be text of at most 200 characters');
+    if (o.d !== undefined && (typeof o.d !== 'string' || o.d.length > 500)) err('d must be text of at most 500 characters');
     if (o.set !== undefined && (typeof o.set !== 'string' || !o.set.trim() || o.set.length > 60)) err('set must be text of at most 60 characters');
 
     if (KEYS.includes(o.k) && Number.isInteger(o.x) && Number.isInteger(o.y)) {
