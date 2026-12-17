@@ -254,6 +254,9 @@ const cats=[
  {k:'mural',n:'1010 murals',one:'1010 mural',c:'#ff5d8f',e:'🎨',col:1,off:1,g:'Collectibles'},
  {k:'streetart',n:'Ahol Street Art',one:'Ahol street art',c:'#06d6a0',e:'🖌️',col:1,off:1,g:'Collectibles'},
  {k:'vehicle',n:'Standout vehicles',one:'Standout vehicle',c:'#f72585',e:'🚗',col:1,off:1,g:'Collectibles'},
+ {k:'relic',n:'Kenton\'s relics',one:'Kenton\'s relic',c:'#c9a66b',e:'🏺',col:1,off:1,g:'Collectibles'},
+ {k:'payphone',n:'Yellow payphones',one:'Yellow payphone',c:'#ffd23f',e:'☎️',col:1,off:1,g:'Collectibles'},
+ {k:'wyman',n:'Wyman\'s cars',one:'Wyman\'s car',c:'#ef476f',e:'🚙',col:1,off:1,g:'Collectibles'},
  {k:'playlist',n:'Unique playlists',one:'Unique playlist',c:'#e76f51',e:'🎵',col:1,off:1,g:'Collectibles'},
  {k:'stunt',n:'Stunt jumps',one:'Stunt jump',c:'#f28c18',col:1,g:'Activities'},
  {k:'event',n:'Random events',one:'Random event',c:'#ff006e',e:'❗',col:1,off:1,g:'Activities'},
@@ -267,6 +270,8 @@ const cats=[
  {k:'bridge',n:'Under the bridge',one:'Bridge',c:'#4361ee',e:'🌉',col:1,off:1,g:'Activities'},
  {k:'knife',n:'Knife flights',one:'Knife flight',c:'#4895ef',e:'🔪',col:1,off:1,g:'Activities'},
  {k:'basejump',n:'BASE jumps and parachuting',one:'BASE jump',c:'#3a86ff',e:'🪂',col:1,off:1,g:'Activities'},
+ {k:'challenge',n:'Helipad and skyscraper challenges',one:'Challenge',c:'#80ffdb',e:'🚁',col:1,off:1,g:'Activities'},
+ {k:'effigy',n:'Kirk\'s effigies',one:'Kirk\'s effigy',c:'#a7c957',e:'🗿',col:1,off:1,g:'Activities'},
  {k:'meditation',n:'Meditation spots',one:'Meditation spot',c:'#4cc9f0',e:'🧘',col:1,off:1,g:'Activities'},
  {k:'gang',n:'Gang operations',one:'Gang operation',c:'#d62828',e:'💀',col:1,off:1,g:'Crime'},
  {k:'bank',n:'Banks and vaults',one:'Bank',c:'#e9c46a',e:'🏦',col:1,off:1,g:'Crime'},
@@ -278,11 +283,14 @@ const cats=[
  {k:'fence',n:'Fences and Pay \'n\' Spray',one:'Fence',c:'#9a8c98',e:'🔧',col:1,off:1,g:'Crime'},
  {k:'kittylab',n:'Kitty Litter labs',one:'Kitty Litter lab',c:'#c86bfa',e:'🐱',col:1,off:1,g:'Crime'},
  {k:'payday',n:'Payday loans',one:'Payday loan',c:'#bc6c25',e:'💵',col:1,off:1,g:'Crime'},
+ {k:'contact',n:'Contacts and drop-offs',one:'Contact',c:'#e5989b',e:'🤝',off:1,g:'Crime'},
  {k:'easteregg',n:'Secrets and easter eggs',one:'Secret',c:'#b5e48c',e:'🥚',col:1,off:1,g:'Other'},
  {k:'misc',n:'Other',one:'Spot',c:'#ffffff',e:'📍',col:1,off:1,g:'Other'},
  {k:'place',n:'Places',one:'Place',c:'#ffffff',ic:'#12171d',g:'Places'},
  {k:'safe',n:'Safehouses',one:'Safehouse',c:'#3d7dff',g:'Places'},
  {k:'store',n:'Shops and services',one:'Shop',c:'#6f8a99',off:1,g:'Places'},
+ {k:'atm',n:'ATMs',one:'ATM',c:'#2ec4b6',e:'💳',off:1,g:'Places'},
+ {k:'door',n:'Keypad doors',one:'Keypad door',c:'#f4a261',e:'🔢',off:1,g:'Places'},
  {k:'food',n:'Food, bars and clubs',one:'Food or bar',c:'#ff9f1c',e:'🍔',off:1,g:'Places'},
  {k:'hotel',n:'Hotels',one:'Hotel',c:'#f15bb5',e:'🛏️',off:1,g:'Places'},
  {k:'transport',n:'Transport',one:'Transport',c:'#00bbf9',e:'🚉',off:1,g:'Places'},
@@ -295,7 +303,9 @@ const cats=[
 const cat=k=>cats.find(c=>c.k===k)||cats[cats.length-1];
 const ink=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>170?'#12171d':'#fff'};
 const blip=(k,done)=>{const c=cat(k);return `<div class="blip${done?' done':''}${k==='place'?' pl':''}${c.e&&!I[k]?' em':''}" style="--c:${c.c};--ic:${c.ic||ink(c.c)}">${c.e&&!I[k]?`<span>${c.e}</span>`:`<svg viewBox="0 0 24 24">${I[k]||I.mine}</svg>`}</div>`};
-const OFM='https://github.com/fbritoferreira/gta6',ofm=id=>/^d-ofm-/.test(id);
+// Credit for imported data, by id prefix
+const SRC=[[/^d-ofm-/,'https://github.com/fbritoferreira/gta6','Open GTA 6 Map','CC BY 4.0 · position converted'],[/^d-jr-/,'https://jeanropke.github.io/GTAVIMap/','GTAVIMap by jeanropke','position converted']];
+const src=id=>SRC.find(r=>r[0].test(id));
 
 // Named places, read off the official map's labels (positions approximate)
 const PL=[['Vice City',683,729],['Vice Beach',893,684],['Vice City International Airport (VCIA)',571,802],['Port Gellhorn',302,490],['Kelly County',419,546],['Leonard County',715,492],['Lummox County',498,259],['Mariana County',406,1040],['Vice-Dale County',740,808],['Hamlet',565,972],['Grassrivers',447,940],['Key Lento',571,1190],['Mile Zero Air Station',261,1243],['Southwind',316,1222],['Draper Island',228,404],['Capri',273,740],['Ambrosia',561,489],['Belville',670,547],['Millport',672,301],['Bonanza',481,171],['Grayson',373,284],['Waning Sands',759,440],['Lake Leonida',614,425],['Buckskin Swamp',466,632],['Breakwater Quarry',430,823],['Little Cuba',674,748],['Downtown',720,750],['Watson Bay',428,1000],['Mount Kalaga National Park',498,296],['Washington Beach',900,618],['Tequesta',688,840],['Port Vice City',812,782],['Big Pine',388,880],['Emerald Springs',455,583],['Frogswater',440,468],['Stockyard',742,626],['Rockridge',665,697],['Crosstown',715,694],['Gellhorn',342,622],['Pelican Valley',552,1040],['Shoeless Keys',614,1082],['Corsair Key',688,1052],['Catalan Key',748,910],['Dalton Island',866,838],['Riquezas Keys',190,1180],['Abismo Key',446,1278],['Belpoint',152,770],['Sandbars',83,560],['Crude Islands',138,606],['Zephyr Islands',232,338],['Featherstone Islands',350,192],['Hyde Island',582,132],['Frampton Islands',656,178],['Little Hardin Island',798,326],['Bobcat Key',316,908]];
@@ -335,12 +345,12 @@ const far=()=>$('map').classList.toggle('far',map.getZoom()<1.75);map.on('zoomen
 const cl=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:z=>z<3?80:55,disableClusteringAtZoom:4,spiderfyOnMaxZoom:true,showCoverageOnHover:false,
  iconCreateFunction:g=>{const ch=g.getAllChildMarkers(),n=ch.length,t={};let top=ch[0].options.k;ch.forEach(o=>{t[o.options.k]=(t[o.options.k]||0)+1;if(t[o.options.k]>t[top])top=o.options.k});
   const s=n<50?34:n<500?42:50;return L.divIcon({className:'',html:`<div class="clu${n<50?'':n<500?' m':' l'}" style="--c:${cat(top).c};--ic:${ink(cat(top).c)};width:${s}px;height:${s}px">${n}</div>`,iconSize:[s,s]})}}).addTo(map);
-L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('Map: Rockstar Games · Many locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), positions converted').addTo(map);
+L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('Map: Rockstar Games · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted').addTo(map);
 const mk={};
 
 function pop(m){
  const c=cat(m.k),inR=S.route.includes(m.id),c2=m.k==='place'?'var(--mut)':c.c;
- return `<div class="pop" data-id="${esc(m.id)}"><small style="color:${c2}">${c.n}</small><b>${esc(m.t)}</b><p>${m.k==='place'?'':'Near '+esc(near(m.x,m.y))+' · '}${esc(m.d)}</p>${ofm(m.id)?`<p class="src">Data: <a href="${OFM}" target="_blank" rel="noopener">Open GTA 6 Map</a> · CC BY 4.0 · position converted</p>`:''}
+ return `<div class="pop" data-id="${esc(m.id)}"><small style="color:${c2}">${c.n}</small><b>${esc(m.t)}</b><p>${m.k==='place'?'':'Near '+esc(near(m.x,m.y))+' · '}${esc(m.d)}</p>${(r=>r?`<p class="src">Data: <a href="${r[1]}" target="_blank" rel="noopener">${r[2]}</a> · ${r[3]}</p>`:'')(src(m.id))}${m.set?`<p class="src">Set: ${esc(m.set)}</p>`:''}
  <textarea data-note placeholder="Your note">${esc(S.notes[m.id]||'')}</textarea>
  <div class="row">${c.col?`<button data-act="col">${S.col[m.id]?'Collected ✓':'Mark collected'}</button>`:''}<button data-act="route">${inR?'Remove from route':'Add to route'}</button><button data-act="share">Copy link</button>${S.pins.some(p=>p.id===m.id)?(cat(m.k).k!=='mine'?'<button data-act="suggest">Suggest for the map</button>':'')+'<button data-act="del">Delete</button>':''}</div></div>`;
 }
@@ -499,11 +509,11 @@ addEventListener('hashchange',hash);
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 
 window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map};
-// Shared marker files: our own, then locations from Open GTA 6 Map (CC BY 4.0)
-const DATA=['data/markers.json','data/open-gta6-map.json'];
+// Shared marker files: our own, Open GTA 6 Map (CC BY 4.0), GTAVIMap by jeanropke (data reuse allowed)
+const DATA=['data/markers.json','data/open-gta6-map.json','data/gtavimap.json'];
 const H=window.claude?.hot;H?.snapshot?.(()=>S);
 const boot=d=>{if(d&&d.col)S={...S,...d};draw();hash();
- Promise.all(DATA.map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]))).then(l=>l.flat()).then(a=>{if(!Array.isArray(a))return;D=a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,500)}));if(D.length){draw();hash()}}).catch(()=>{})};
+ Promise.all(DATA.map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]))).then(l=>l.flat()).then(a=>{if(!Array.isArray(a))return;D=a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,500),...(typeof o.set==='string'?{set:o.set.slice(0,60)}:{})}));if(D.length){draw();hash()}}).catch(()=>{})};
 H?.ready?H.ready(boot):boot(H?.data??{});
 }
 </script>

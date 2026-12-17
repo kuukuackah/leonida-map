@@ -47,7 +47,9 @@ function add(o, isPlace) {
   out.push({ id, k, x, y, t: clip(o.name || o.type || 'Location', 80), ...(d ? { d } : {}) });
 }
 
-for (const o of locations) add(o, false);
+// Cards come from GTAVIMap instead (import-gtavimap.mjs): its 482 are split into the 18 sets, ours had duplicates
+const SKIP = new Set(['card']);
+for (const o of locations) if (!SKIP.has(o.kind)) add(o, false);
 const locByName = new Map();
 for (const o of locations) { const n = norm(o.name); if (!locByName.has(n)) locByName.set(n, []); locByName.get(n).push(o); }
 for (const p of places) {
