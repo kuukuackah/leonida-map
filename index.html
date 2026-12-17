@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Leonida map kit</title>
-<meta name="claude:search" content="An interactive fan map of the state of Leonida built on the official map image with Leaflet. Players filter marker categories, search named places, add their own markers, tick off collectibles, plan routes measured in miles, keep notes and copy shareable marker links. Dark sidebar beside a deep-zoom turquoise map, plus a tilted 3D view of the map; it resembles game companion maps.">
+<meta name="claude:search" content="An interactive fan map of the state of Leonida built on the official map image with MapLibre GL. Players filter marker categories, search named places, add their own markers, tick off collectibles, plan routes measured in miles, keep notes and copy shareable marker links. Dark sidebar beside a deep-zoom turquoise map, plus a smooth 3D tilt of the map; it resembles game companion maps.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css" integrity="sha512-ENrTWqddXrLJsQS2A86QmvA17PkJ0GVm1bqj5aTgpeMAfDKN2+SIOLpKG8R/6KkimnhTb+VW5qqUHB/r1zaRgg==" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Inter:wght@400;600&display=swap">
 <style>
@@ -34,7 +33,7 @@ header h1 span{color:var(--acc)}
 <header>
   <h1>Leonida <span>map kit</span></h1>
   <div class="prog" title="Collectibles found"><div><i id="pbar"></i></div><em id="ptxt">No collectibles yet</em></div>
-  <button id="v3d">3D view</button>
+  <button id="v3d" aria-pressed="false">3D</button>
   <button id="panelBtn" aria-controls="side">Panel</button>
 </header>
 
@@ -42,7 +41,7 @@ header h1 span{color:var(--acc)}
 main{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
 aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
 body.closed aside{display:none}body.closed main{grid-template-columns:minmax(0,1fr)}
-#stage{position:relative;min-height:0}#map,#three{position:absolute;inset:0}
+#stage{position:relative;min-height:0}#map{position:absolute;inset:0}
 #map{background:var(--sea)}
 nav{display:flex;border-bottom:1px solid var(--line)}
 nav button{flex:1;border:0;border-radius:0;background:none;font-weight:600;color:var(--mut);border-bottom:3px solid transparent}
@@ -75,7 +74,7 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px;
 .keys{font-size:13px;color:var(--mut);display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
 main{position:relative}
 .grab{display:none}
-#panelBtn[aria-expanded=true]{border-color:var(--acc)}
+#panelBtn[aria-expanded=true],#v3d[aria-pressed=true]{border-color:var(--acc)}
 /* Tablet: the panel floats over the map as a drawer */
 @media(max-width:1099px){
  main{grid-template-columns:minmax(0,1fr)}
@@ -91,15 +90,15 @@ main{position:relative}
  nav button{min-height:44px}
  .pane{padding:12px}
  .cat{padding:10px 2px}
- .leaflet-control-zoom{display:none}
+ .maplibregl-ctrl-group{display:none}
 }
 @media(max-width:560px){
  header{padding:6px 10px;gap:8px;flex-wrap:nowrap}
  header h1{font-size:19px;white-space:nowrap}
  .prog{min-width:0;gap:6px}.prog div{display:none}.prog em{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  header button{padding:6px 10px;min-height:38px;font-size:14px;flex:none}
- .leaflet-control-attribution{font-size:9px!important;max-width:70vw;white-space:normal;line-height:1.3}
- .leaflet-popup-content{margin:12px}
+ .maplibregl-ctrl-attrib{font-size:9px!important;max-width:70vw;line-height:1.3}
+ .maplibregl-popup-content{padding:12px}
 }
 @media(max-width:380px){header h1 span{display:none}}
 </style>
@@ -166,8 +165,7 @@ main{position:relative}
     <div class="keys"><kbd>/</kbd><span>Search</span><kbd>N</kbd><span>Fly to nearest uncollected</span><kbd>H</kbd><span>Hide collected</span><kbd>P</kbd><span>Place a marker</span><kbd>D</kbd><span>Logger</span><kbd>3</kbd><span>Switch 2D / 3D</span><kbd>Esc</kbd><span>Cancel / close</span></div>
   </section>
 </aside>
-<div id="stage"><div id="map" aria-label="Map of Leonida"></div>
-<div id="three" hidden><div id="card3d" hidden></div><div class="bar3d"><button id="reset3d">Reset view</button></div><p class="hint3d">Drag to orbit · right-drag or Shift-drag to pan · scroll or pinch to zoom</p></div></div>
+<div id="stage"><div id="map" aria-label="Map of Leonida"></div></div>
 </main>
 
 <style>
@@ -176,42 +174,37 @@ main{position:relative}
 .blip span{font-size:17px;line-height:1;filter:drop-shadow(0 1px 1px #0006)}
 .blip.done{opacity:.5;filter:grayscale(.85)}
 .blip.pl{width:22px;height:22px;border-width:2px}
-.leaflet-marker-icon:hover .blip{transform:scale(1.22)}
-.far .blip.pl{transform:scale(.5);box-shadow:0 0 0 1px #0b0f1366}.far .leaflet-marker-icon:hover .blip.pl{transform:scale(1)}
-.cat .blip span,.pinrow .blip span{font-size:13px}
-.clu{display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff66,#fff0 60%),var(--c);border:2.5px solid #fff;color:var(--ic,#fff);font:700 13px Inter,sans-serif;text-shadow:0 1px 2px #0006;box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 40%,transparent),0 3px 10px #0007;transition:transform .15s ease}
-.clu.m{font-size:14px}.clu.l{font-size:15px}
-.leaflet-marker-icon:hover .clu{transform:scale(1.12)}
-.leaflet-tooltip.tip{background:#0b0f13f2;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:0 6px 18px #0009;font:13px/1.35 Inter,sans-serif}
-.leaflet-tooltip.tip::before{border-top-color:#0b0f13f2}
+.maplibregl-popup.tip{pointer-events:none}
+.maplibregl-popup.tip .maplibregl-popup-content{background:#0b0f13f2;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:0 6px 18px #0009;font:13px/1.35 Inter,sans-serif}
+.maplibregl-popup.tip .maplibregl-popup-tip{display:none}
 .tip b{display:block;font-weight:600}.tip small{color:var(--mut);display:flex;align-items:center;gap:6px}.tip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
 .tip ul{list-style:none;margin:4px 0 0;padding:0}.tip li{display:flex;align-items:center;gap:6px;color:var(--mut)}.tip li em{font-style:normal;color:var(--ink);margin-left:auto;padding-left:12px}
 .cats-g{margin:14px 0 2px;font:600 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.leaflet-control-attribution{background:#0b0f13cc!important;color:var(--mut)!important;font-size:11px}.leaflet-control-attribution a{color:var(--ink)!important}
-.rn{background:var(--acc);color:#fff;font:600 11px Inter,sans-serif;border-radius:9px;width:18px;height:18px;display:grid;place-items:center;border:2px solid #fff}
-.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
-.leaflet-container a.leaflet-popup-close-button{color:var(--mut)}
-.leaflet-popup-content{margin:14px}
-.leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--line)}
+.maplibregl-ctrl-attrib{background:#0b0f13cc!important;color:var(--mut)!important;font-size:11px}.maplibregl-ctrl-attrib a{color:var(--ink)!important}
+.maplibregl-ctrl-attrib-button{filter:invert(1)}
+.maplibregl-ctrl-group{background:var(--card)!important;border:1px solid var(--line);box-shadow:0 4px 14px #0007!important;border-radius:10px!important;overflow:hidden}
+.maplibregl-ctrl-group button{min-height:0;border-radius:0;width:36px;height:36px}.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1) brightness(1.4)}
+.maplibregl-popup-content{background:var(--card);color:var(--ink);border-radius:12px;padding:14px;box-shadow:0 12px 34px #000a;border:1px solid var(--line)}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{border-top-color:var(--card)}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:var(--card)}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--card)}.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--card)}
+.maplibregl-popup-close-button{color:var(--mut);font-size:22px;min-height:0;border:0;background:none;padding:2px 9px;right:2px;top:2px}
+.maplibregl-popup-close-button:hover{color:var(--ink);background:none}
+.maplibregl-canvas{outline:none}
 .pop small{font-weight:600;display:block}
 .pop b{font:600 19px/1.15 Oswald,sans-serif;display:block;margin:2px 0;letter-spacing:.01em}
 .pop p{margin:4px 0 8px;color:var(--mut);font-size:13px}
 .pop p.src{font-size:11px;margin-top:-4px}.pop p.src a{color:var(--mut)}
 .pop button{padding:6px 9px;min-height:36px;font-size:13px}
-.leaflet-container{font-family:Inter,system-ui,sans-serif}
-.placing #map{cursor:crosshair}
-#three{background:#0b1620;touch-action:none;overflow:hidden}#three canvas{display:block}
-#card3d{position:absolute;top:12px;left:12px;width:min(280px,calc(100% - 24px));background:var(--card);border-radius:12px;padding:14px;box-shadow:0 8px 30px #0008;z-index:2}
-#card3d .x{position:absolute;top:6px;right:6px;min-height:32px;padding:2px 10px;border:0}
-.bar3d{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
-.hint3d{position:absolute;left:12px;bottom:6px;margin:0;font-size:12px;color:var(--mut);background:#0b0f13cc;padding:3px 8px;border-radius:6px}
+.maplibregl-map{font-family:Inter,system-ui,sans-serif}
+.placing #map .maplibregl-canvas-container{cursor:crosshair}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0b0f13;border:1px solid var(--line);color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:2000;font-size:14px}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <div id="toast" role="status"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js" integrity="sha512-OFs3W4DIZ5ZkrDhBFtsCP6JXtMEDGmhl0QPlmWYBJay40TT1n3gt2Xuw8Pf/iezgW9CdabjkNChRqozl/YADmg==" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
 <script>
 {
 const MW=5869,MH=8192,Z=4,PPM=656.5,KEY='leomap.v2',$=i=>document.getElementById(i);
@@ -331,22 +324,62 @@ let placing=false,dev=false,resetArm=false;
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1800)};
 const copy=(t,box)=>{if(box)$(box).value=t;navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Copy blocked here. Select the text and copy it'))};
 
-const map=L.map('map',{crs:L.CRS.Simple,minZoom:-1,maxZoom:6,zoomSnap:.25,zoomDelta:.5,attributionControl:false,zoomControl:false});
-const ll=(x,y)=>map.unproject([x,y],Z);
-const xy=l=>{const p=map.project(l,Z);return[Math.round(p.x),Math.round(p.y)]};
-const B=L.latLngBounds(ll(0,MH),ll(MW,0));
-L.tileLayer('tiles/{z}/{x}/{y}.jpg',{tileSize:512,minNativeZoom:0,maxNativeZoom:4,minZoom:-1,maxZoom:6,bounds:B,noWrap:true,keepBuffer:4}).addTo(map);
-L.control.zoom({position:'bottomright'}).addTo(map);
-map.fitBounds(B);map.setMaxBounds(B.pad(.25));
-// Places stay unclustered (they're for finding your way); everything else clusters until you zoom in
-const layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map);
-// Zoomed out, place pins shrink to dots so they don't hide the clusters
-const far=()=>$('map').classList.toggle('far',map.getZoom()<1.75);map.on('zoomend',far);far();
-const cl=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:z=>z<3?80:55,disableClusteringAtZoom:4,spiderfyOnMaxZoom:true,showCoverageOnHover:false,
- iconCreateFunction:g=>{const ch=g.getAllChildMarkers(),n=ch.length,t={};let top=ch[0].options.k;ch.forEach(o=>{t[o.options.k]=(t[o.options.k]||0)+1;if(t[o.options.k]>t[top])top=o.options.k});
-  const s=n<50?34:n<500?42:50;return L.divIcon({className:'',html:`<div class="clu${n<50?'':n<500?' m':' l'}" style="--c:${cat(top).c};--ic:${ink(cat(top).c)};width:${s}px;height:${s}px">${n}</div>`,iconSize:[s,s]})}}).addTo(map);
-L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('Map: Rockstar Games · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted').addTo(map);
-const mk={};
+// ---- Map: MapLibre GL draws tiles and pins on the GPU, so zooming and panning stay smooth.
+// Our tiles are a 512 px pyramid (z0-4). The map sits in one zoom-2 tile of the Web Mercator world (offset tile 1,1), so
+// there is room around it: MapLibre zoom = our zoom + ZO, and a tiny tile protocol maps requests back to our files.
+const ZO=2,W4=512*2**Z*2**ZO,OFF=.25;
+const lnglat=(x,y)=>new maplibregl.MercatorCoordinate(OFF+x/W4,OFF+y/W4).toLngLat().toArray();
+const toPx=l=>{const m=maplibregl.MercatorCoordinate.fromLngLat(l);return[Math.round((m.x-OFF)*W4),Math.round((m.y-OFF)*W4)]};
+const NW=lnglat(0,0),SE=lnglat(MW,MH),PAD=lnglat(-MW*.3,-MH*.15),PAD2=lnglat(MW*1.3,MH*1.15);
+const BASE=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
+maplibregl.addProtocol('leo',async(p,ac)=>{const[z,x,y]=p.url.slice(6).split('/').map(Number),zo=z-ZO,o=2**zo;
+ const r=await fetch(`${BASE}tiles/${zo}/${x-o}/${y-o}.jpg`,{signal:ac.signal});if(!r.ok)throw new Error('tile '+r.status);return{data:await r.arrayBuffer()}});
+const map=new maplibregl.Map({container:'map',attributionControl:false,renderWorldCopies:false,minZoom:ZO-1,maxZoom:ZO+6.5,maxPitch:70,
+ bounds:[[NW[0],SE[1]],[SE[0],NW[1]]],fitBoundsOptions:{padding:16},maxBounds:[[PAD[0],PAD2[1]],[PAD2[0],PAD[1]]],dragRotate:true,touchPitch:true,
+ style:{version:8,sources:{tiles:{type:'raster',tiles:['leo://{z}/{x}/{y}'],tileSize:512,minzoom:ZO,maxzoom:ZO+4,bounds:[NW[0],SE[1],SE[0],NW[1]]}},
+  layers:[{id:'sea',type:'background',paint:{'background-color':'#04aeca'}},{id:'tiles',type:'raster',source:'tiles',paint:{'raster-fade-duration':150}}]}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Map: Rockstar Games · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted'}),'bottom-left');
+
+// Pin images, drawn once per category (normal and collected) from the same colours and icons as the sidebar
+const pinSVG=(k,done)=>{const c=cat(k),s=k==='place'?22:32,b=s+10,r=s/2-1.5,f=c.ic||ink(c.c),em=c.e&&!I[k];
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${b*2}" height="${b*2}" viewBox="0 0 ${b} ${b}"><defs><radialGradient id="g" cx=".35" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+ <filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".5"/></filter>${done?'<filter id="d"><feColorMatrix type="saturate" values=".12"/></filter>':''}</defs>
+ <g opacity="${done?.5:1}" ${done?'filter="url(#d)"':''}><g filter="url(#s)"><circle cx="${b/2}" cy="${b/2}" r="${r+.6}" fill="#0b0f13" fill-opacity=".55"/><circle cx="${b/2}" cy="${b/2}" r="${r}" fill="${c.c}" stroke="#fff" stroke-width="${k==='place'?2:2.5}"/></g><circle cx="${b/2}" cy="${b/2}" r="${r-1}" fill="url(#g)"/>
+ ${em?`<text x="${b/2}" y="${b/2+1}" font-size="${s*.53}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${c.e}</text>`
+   :`<svg x="${b/2-s*.3}" y="${b/2-s*.3}" width="${s*.6}" height="${s*.6}" viewBox="0 0 24 24" fill="${f}">${I[k]||I.mine}</svg>`}</g></svg>`};
+const loadImg=(id,svg)=>new Promise(res=>{const im=new Image();im.onload=()=>{if(!map.hasImage(id))map.addImage(id,im,{pixelRatio:2});res()};im.onerror=res;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+// Cluster bubbles and route numbers are drawn on demand, when the map first asks for them
+const bubble=(n,c)=>{const s=n<50?34:n<500?42:50,b=s+14,cv=document.createElement('canvas');cv.width=cv.height=b*2;const x=cv.getContext('2d');x.scale(2,2);
+ x.fillStyle=c+'66';x.beginPath();x.arc(b/2,b/2,s/2+6,0,7);x.fill();x.shadowColor='#0008';x.shadowBlur=6;x.shadowOffsetY=2;x.fillStyle=c;x.beginPath();x.arc(b/2,b/2,s/2,0,7);x.fill();
+ x.shadowColor='transparent';x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.fillStyle=ink(c);x.font=`700 ${n<50?13:n<500?14:15}px Inter,system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(n,b/2,b/2+.5);
+ return x.getImageData(0,0,b*2,b*2)};
+const stopImg=n=>{const cv=document.createElement('canvas');cv.width=cv.height=44;const x=cv.getContext('2d');x.scale(2,2);x.fillStyle='#ff4f7b';x.beginPath();x.arc(11,11,9,0,7);x.fill();x.lineWidth=2;x.strokeStyle='#fff';x.stroke();
+ x.fillStyle='#fff';x.font='600 11px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(n,11,11.5);return x.getImageData(0,0,44,44)};
+map.on('styleimagemissing',e=>{const id=e.id;let m;
+ if((m=/^clu:(\d+):(\w+)$/.exec(id)))map.addImage(id,bubble(+m[1],cat(m[2]).c),{pixelRatio:2});
+ else if((m=/^rn:(\d+)$/.exec(id)))map.addImage(id,stopImg(m[1]),{pixelRatio:2});
+ else if((m=/^pin:(\w+):([01])$/.exec(id)))loadImg(id,pinSVG(m[1],m[2]==='1'));});
+
+// Clusters count each category, so a bubble takes the colour of what it holds most of
+const KEYS=cats.map(c=>c.k).filter(k=>k!=='place');
+const TOP=['case',...KEYS.flatMap(k=>[['==',['get',k],['max',...KEYS.map(q=>['get',q])]],k]),'mine'];
+let ready=false;const lnglatCache=new Map(),LL=m=>{let v=lnglatCache.get(m.id);if(!v||v[2]!==m.x||v[3]!==m.y){v=[...lnglat(m.x,m.y),m.x,m.y];lnglatCache.set(m.id,v)}return[v[0],v[1]]};
+const pt=(m,props)=>({type:'Feature',geometry:{type:'Point',coordinates:LL(m)},properties:props});
+map.on('load',async()=>{
+ await Promise.all(cats.flatMap(c=>[0,1].map(d=>loadImg(`pin:${c.k}:${d}`,pinSVG(c.k,!!d)))));
+ map.addSource('places',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ map.addSource('pts',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:ZO+3,clusterRadius:55,
+  clusterProperties:Object.fromEntries(KEYS.map(k=>[k,['+',['case',['==',['get','k'],k],1,0]]]))});
+ map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ map.addLayer({id:'place',type:'symbol',source:'places',layout:{'icon-image':'pin:place:0','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],ZO,.42,ZO+1.6,.55,ZO+2.2,1]}});
+ map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round'},paint:{'line-color':'#ff4f7b','line-width':4,'line-dasharray':[1.5,1.5]}});
+ map.addLayer({id:'clu',type:'symbol',source:'pts',filter:['has','point_count'],layout:{'icon-image':['concat','clu:',['to-string',['get','point_count']],':',TOP],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+ map.addLayer({id:'pin',type:'symbol',source:'pts',filter:['!',['has','point_count']],layout:{'icon-image':['concat','pin:',['get','k'],':',['to-string',['get','done']]],'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','done'],
+  'icon-size':['interpolate',['linear'],['zoom'],ZO+3,.85,ZO+5,1]}});
+ map.addLayer({id:'route-stop',type:'symbol',source:'route',filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['concat','rn:',['to-string',['get','n']]],'icon-allow-overlap':true,'icon-offset':[12,-14]}});
+ ready=true;draw();hash();
+});
 
 function pop(m){
  const c=cat(m.k),inR=S.route.includes(m.id),c2=m.k==='place'?'var(--mut)':c.c;
@@ -355,38 +388,41 @@ function pop(m){
  <div class="row">${c.col?`<button data-act="col">${S.col[m.id]?'Collected ✓':'Mark collected'}</button>`:''}<button data-act="route">${inR?'Remove from route':'Add to route'}</button><button data-act="share">Copy link</button>${S.pins.some(p=>p.id===m.id)?(cat(m.k).k!=='mine'?'<button data-act="suggest">Suggest for the map</button>':'')+'<button data-act="del">Delete</button>':''}</div></div>`;
 }
 
-// Markers are made once and kept: a redraw only adds, removes or re-icons what changed
-const icon=(k,done)=>{const s=k==='place'?22:32;return L.divIcon({className:'',html:blip(k,done),iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2]})};
 // Hover (mouse only): name and category on pins, what's inside on clusters
-const HOVER=matchMedia('(hover:hover) and (pointer:fine)').matches,TIP={direction:'top',className:'tip',opacity:1};
+const HOVER=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const tipBox=new maplibregl.Popup({closeButton:false,closeOnClick:false,className:'tip',offset:20,maxWidth:'260px'});
 const tip=m=>{const c=cat(m.k);return `<b>${esc(m.t)}</b><small><i style="--c:${c.c}"></i>${esc(c.n)}${S.col[m.id]?' · collected ✓':''}</small>`};
-if(HOVER){
- cl.on('clustermouseover',e=>{const t={};e.layer.getAllChildMarkers().forEach(o=>t[o.options.k]=(t[o.options.k]||0)+1);const r=Object.entries(t).sort((a,b)=>b[1]-a[1]),more=r.length>6?r.length-6:0;
-  e.layer.bindTooltip(`<b>${e.layer.getChildCount()} locations</b><ul>${r.slice(0,6).map(([k,n])=>`<li><i style="--c:${cat(k).c}"></i>${esc(cat(k).n)}<em>${n}</em></li>`).join('')}</ul>${more?`<small>+ ${more} more categories</small>`:''}<small>Click to zoom in</small>`,{...TIP,offset:[0,-22]}).openTooltip()});
- cl.on('clustermouseout',e=>e.layer.unbindTooltip());
+const cluTip=p=>{const r=KEYS.map(k=>[k,p[k]||0]).filter(e=>e[1]).sort((a,b)=>b[1]-a[1]),more=r.length>6?r.length-6:0;
+ return `<b>${p.point_count} locations</b><ul>${r.slice(0,6).map(([k,n])=>`<li><i style="--c:${cat(k).c}"></i>${esc(cat(k).n)}<em>${n}</em></li>`).join('')}</ul>${more?`<small>+ ${more} more categories</small>`:''}<small>Click to zoom in</small>`};
+let byId=new Map();
+for(const L of ['pin','place','clu']){
+ map.on('mouseenter',L,()=>map.getCanvas().style.cursor=placing||dev?'crosshair':'pointer');
+ map.on('mouseleave',L,()=>{map.getCanvas().style.cursor='';tipBox.remove()});
+ if(HOVER)map.on('mousemove',L,e=>{const f=e.features[0];if(cur&&L!=='clu'&&cur._id===f.properties.id)return tipBox.remove();
+  const m=L==='clu'?null:byId.get(f.properties.id);tipBox.setOffset(L==='clu'?28:L==='place'?12:20).setLngLat(f.geometry.coordinates).setHTML(L==='clu'?cluTip(f.properties):m?tip(m):'').addTo(map)});
 }
+
+// Data -> map sources. Hidden categories are left out of the source, so clusters only count what you can see.
 function pins(){
- const add=[],rem=[],want=new Set();
- for(const m of all()){
-  if(!vis(m))continue;want.add(m.id);const done=!!S.col[m.id];let o=mk[m.id];
-  if(o&&(o.options.k!==m.k||o.options.title!==m.t)){if(o._shown)o.options.k==='place'?layer.removeLayer(o):rem.push(o);o._shown=false;delete mk[m.id];o=null}
-  if(!o){const id=m.id;o=mk[id]=L.marker(ll(m.x,m.y),{title:m.t,k:m.k,riseOnHover:true,zIndexOffset:m.k==='place'?-1000:0,icon:icon(m.k,done)});o._done=done;
-   o.bindPopup(()=>pop(find(id)||m),{minWidth:230,maxWidth:270});
-   if(HOVER){o.bindTooltip(()=>tip(find(id)||m),{...TIP,offset:[0,m.k==='place'?-12:-17]});o.on('popupopen',()=>o.closeTooltip())}}
-  else if(o._done!==done){o.setIcon(icon(m.k,done));o._done=done}
-  if(!o._shown){o._shown=true;(m.k==='place'?o.addTo(layer):add.push(o))}
- }
- for(const id in mk){const o=mk[id];if(!want.has(id)&&o._shown){o._shown=false;o.options.k==='place'?layer.removeLayer(o):rem.push(o)}}
- if(rem.length)cl.removeLayers(rem);if(add.length)cl.addLayers(add);
+ if(!ready)return;const P=[],F=[];byId=new Map();
+ for(const m of all()){byId.set(m.id,m);if(!vis(m))continue;(m.k==='place'?P:F).push(pt(m,{id:m.id,k:m.k,done:S.col[m.id]?1:0}))}
+ map.getSource('places').setData({type:'FeatureCollection',features:P});map.getSource('pts').setData({type:'FeatureCollection',features:F});
 }
-// Open a marker's popup, zooming into its cluster first if it's inside one
-const openPin=id=>{const o=mk[id];if(!o)return;if(o._icon){o.openPopup();return}
- let t;const go=()=>{clearTimeout(t);map.off('moveend',go);setTimeout(()=>o.openPopup(),60)};map.on('moveend',go);t=setTimeout(go,900);map.setView(o.getLatLng(),Math.max(map.getZoom(),4))};
-function draw(){defaults();pins();drawRoute();side();window.LMK?.sync?.()}
+// Popups float above the map, so a pin inside a cluster can still show its card
+let cur=null;
+function openPin(id){
+ const m=find(id);if(!m)return;tipBox.remove();if(cur)cur.remove();
+ cur=new maplibregl.Popup({offset:m.k==='place'?12:18,maxWidth:'290px',focusAfterOpen:false}).setLngLat(LL(m)).setHTML(pop(m)).addTo(map);cur._id=id;
+ bindPop(cur,id);cur.on('close',()=>{if(cur&&cur._id===id)cur=null});
+}
+function bindPop(p,id){const el=p.getElement();if(!el)return;
+ el.onclick=ev=>{const b=ev.target.closest('[data-act]');if(b)act(b.dataset.act,id)};
+ const ta=el.querySelector('[data-note]');if(ta)ta.oninput=()=>{ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];save()}}
+function draw(){defaults();pins();drawRoute();side()}
 function drawRoute(){
- rl.clearLayers();const pts=S.route.map(find).filter(Boolean);
- if(pts.length>1)L.polyline(pts.map(p=>ll(p.x,p.y)),{color:'#ff4f7b',weight:4,dashArray:'8 8',interactive:false}).addTo(rl);
- pts.forEach((p,i)=>L.marker(ll(p.x,p.y),{interactive:false,icon:L.divIcon({className:'',html:`<div class="rn">${i+1}</div>`,iconSize:[18,18],iconAnchor:[-6,24]})}).addTo(rl));
+ if(!ready)return;const pts=S.route.map(find).filter(Boolean),F=pts.map((p,i)=>pt(p,{n:i+1}));
+ if(pts.length>1)F.unshift({type:'Feature',geometry:{type:'LineString',coordinates:pts.map(LL)},properties:{}});
+ map.getSource('route').setData({type:'FeatureCollection',features:F});
 }
 const mi=pts=>pts.reduce((a,p,i)=>i?a+Math.hypot(p.x-pts[i-1].x,p.y-pts[i-1].y):0,0)/PPM;
 
@@ -415,12 +451,11 @@ function go(id){
  const m=find(id);if(!m)return;
  delete S.off[m.k];if(S.hide&&S.col[m.id])S.hide=false;
  save();draw();
- if(window.LMK?.on3d){LMK.fly(m);return}
- const to=ll(m.x,m.y),done=()=>{if(map.latLngToContainerPoint(to).distanceTo(map.latLngToContainerPoint(map.getCenter()))>4)return;map.off('moveend',done);openPin(id)};
- map.on('moveend',done);map.flyTo(to,Math.max(map.getZoom(),m.k==='place'?2.5:4),{duration:.8});setTimeout(()=>map.off('moveend',done),3000);
+ map.flyTo({center:LL(m),zoom:Math.max(map.getZoom(),ZO+(m.k==='place'?2.5:4.2)),duration:900,essential:true});map.once('moveend',()=>openPin(id));
  if(innerWidth<=760)panel(false);
 }
-const reopen=id=>{if(!window.LMK?.on3d)openPin(id)};
+// After an action, refresh the open card in place (or open it)
+const reopen=id=>{const m=find(id);if(cur&&cur._id===id&&m){cur.setHTML(pop(m));bindPop(cur,id)}else openPin(id)};
 const newPin=(x,y,k,t)=>{const c=cat(k),n=S.pins.filter(p=>p.k===k).length+1,id='m-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.pins.push({id,k,x,y,t:t||`${c.one} ${n}`});delete S.off[k];return id};
 
 // Suggest a location: opens a pre-filled GitHub issue for review
@@ -445,9 +480,9 @@ ${JSON.stringify(list,null,1)}
 
 function act(a,id){
  if(a==='col'){S.col[id]?delete S.col[id]:S.col[id]=1;save();draw();reopen(id);toast(S.col[id]?'Marked collected':'Unmarked')}
- else if(a==='route'){const i=S.route.indexOf(id);i<0?S.route.push(id):S.route.splice(i,1);save();drawRoute();side();window.LMK?.sync?.();reopen(id);toast(i<0?'Added to route':'Removed from route')}
+ else if(a==='route'){const i=S.route.indexOf(id);i<0?S.route.push(id):S.route.splice(i,1);save();drawRoute();side();reopen(id);toast(i<0?'Added to route':'Removed from route')}
  else if(a==='share')copy(location.href.split('#')[0]+'#m-'+id,'io');
- else if(a==='del'){S.pins=S.pins.filter(p=>p.id!==id);S.route=S.route.filter(r=>r!==id);delete S.col[id];delete S.notes[id];save();map.closePopup();draw();toast('Marker deleted')}
+ else if(a==='del'){S.pins=S.pins.filter(p=>p.id!==id);S.route=S.route.filter(r=>r!==id);delete S.col[id];delete S.notes[id];save();cur?.remove();draw();toast('Marker deleted')}
  else if(a==='go')go(id);
  else if(a==='suggest'){const p=S.pins.find(p=>p.id===id);if(!loot(p))return toast('Only loot markers can be suggested');issue(`Location: ${cat(p.k).one} · ${String(p.t).slice(0,60)}`,[entry(p)])}
  else if(a==='suggestall'){const ps=S.pins.filter(loot);if(!ps.length)return toast('No loot markers yet. Add some on the Add tab');issue(`Locations: ${ps.length} marker${ps.length>1?'s':''} (${[...new Set(ps.map(p=>cat(p.k).n))].join(', ')})`.slice(0,120),ps.map(entry))}
@@ -459,8 +494,8 @@ function act(a,id){
   S.route=out.map(p=>p.id);save();draw();toast(`Saved ${(before-mi(out)).toFixed(1)} mi`)}
  else if(a==='all'){S.off={};save();draw()}
  else if(a==='none'){cats.forEach(c=>S.off[c.k]=1);save();draw()}
- else if(a==='nearest'){const c=xy(map.getCenter());const r=all().filter(m=>!S.off[m.k]&&!S.col[m.id]&&cat(m.k).col).sort((p,q)=>Math.hypot(p.x-c[0],p.y-c[1])-Math.hypot(q.x-c[0],q.y-c[1]))[0];r?go(r.id):toast('No uncollected collectibles in the visible layers')}
- else if(a==='addpin'){if(window.LMK?.on3d)$('v3d').click();placing=!placing;document.body.classList.toggle('placing',placing);$('addBtn').textContent=placing?'Click the map… (Esc to cancel)':'Place on map';if(placing&&innerWidth<=760)panel(false)}
+ else if(a==='nearest'){const c=toPx(map.getCenter());const r=all().filter(m=>!S.off[m.k]&&!S.col[m.id]&&cat(m.k).col).sort((p,q)=>Math.hypot(p.x-c[0],p.y-c[1])-Math.hypot(q.x-c[0],q.y-c[1]))[0];r?go(r.id):toast('No uncollected collectibles in the visible layers')}
+ else if(a==='addpin'){placing=!placing;document.body.classList.toggle('placing',placing);$('addBtn').textContent=placing?'Click the map… (Esc to cancel)':'Place on map';if(placing&&innerWidth<=760)panel(false)}
  else if(a==='logcopy')copy($('log').value);
  else if(a==='logclr')$('log').value='';
  else if(a==='logadd'){try{const arr=JSON.parse('['+$('log').value.trim().replace(/,\s*$/,'')+']');let n=0;arr.forEach(o=>{if(Number.isFinite(o.x)&&Number.isFinite(o.y)){newPin(Math.round(o.x),Math.round(o.y),cats.some(c=>c.k===o.k)&&o.k!=='place'?o.k:'mine',typeof o.t==='string'?o.t.slice(0,80):'');n++}});save();draw();$('log').value='';toast(`Added ${n} marker${n===1?'':'s'}`)}catch(e){toast('The log isn’t valid. Clear it and log again')}}
@@ -483,13 +518,14 @@ $('side').addEventListener('input',e=>{const t=e.target;
  if(t.id==='q')results();
  else if(t.dataset.pin){const p=S.pins.find(p=>p.id===t.dataset.pin);if(p){p.t=t.value||cat(p.k).one;save()}}});
 
-map.on('popupopen',e=>{const el=e.popup.getElement(),pp=el.querySelector('.pop');if(!pp)return;const id=pp.dataset.id;
- el.onclick=ev=>{const b=ev.target.closest('[data-act]');if(b)act(b.dataset.act,id)};
- const ta=el.querySelector('[data-note]');ta.oninput=()=>{ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];save()}});
-map.on('click',e=>{const[x,y]=xy(e.latlng);if(x<0||y<0||x>MW||y>MH)return;
+map.on('click',e=>{const[x,y]=toPx(e.lngLat);
+ if(!placing&&!dev){const f=ready&&map.queryRenderedFeatures(e.point,{layers:['clu','pin','place']})[0];if(!f)return;
+  if(f.layer.id==='clu'){map.getSource('pts').getClusterExpansionZoom(f.properties.cluster_id).then(z=>map.easeTo({center:f.geometry.coordinates,zoom:Math.min(z+.2,ZO+6),duration:600}));return}
+  return openPin(f.properties.id)}
+ if(x<0||y<0||x>MW||y>MH)return;
  if(placing){const id=newPin(x,y,$('nk').value,$('nt').value.trim().slice(0,80));$('nt').value='';placing=false;document.body.classList.remove('placing');$('addBtn').textContent='Place on map';save();draw();reopen(id);return}
  if(dev){$('log').value+=`{"k":"${$('nk').value}","x":${x},"y":${y}},\n`;toast(`Logged ${cat($('nk').value).one.toLowerCase()} at ${x}, ${y}`)}});
-map.on('mousemove',e=>{if(dev){const[x,y]=xy(e.latlng);$('cur').textContent=`Cursor: x ${x}, y ${y} · near ${near(x,y)}`}});
+map.on('mousemove',e=>{if(dev){const[x,y]=toPx(e.lngLat);$('cur').textContent=`Cursor: x ${x}, y ${y} · near ${near(x,y)}`}});
 
 const panel=open=>{document.body.classList.toggle('closed',!open);$('panelBtn').setAttribute('aria-expanded',open)};
 $('panelBtn').onclick=()=>panel(document.body.classList.contains('closed'));$('grab').onclick=()=>panel(false);
@@ -503,96 +539,23 @@ addEventListener('keydown',e=>{
  else if(k==='p'){tab('add');act('addpin')}
  else if(k==='d'){dev=!dev;$('dev').checked=dev;toast(dev?'Logger on':'Logger off')}
  else if(k==='3')$('v3d').click();
- else if(k==='escape'){if(placing)act('addpin');map.closePopup()}});
+ else if(k==='escape'){if(placing)act('addpin');cur?.remove()}});
 const hash=()=>{const h=location.hash.slice(1);if(h.startsWith('m-'))go(h.slice(2))};
 addEventListener('hashchange',hash);
-new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+// 3D: tilt the map itself (smooth, same pins and popups)
+$('v3d').onclick=()=>{const on=map.getPitch()<10;map.easeTo({pitch:on?60:0,bearing:on?-17:0,duration:900});$('v3d').setAttribute('aria-pressed',on)};
+map.on('pitchend',()=>$('v3d').setAttribute('aria-pressed',map.getPitch()>=10));
 
-window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map};
+window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map,lnglat,toPx};
 // Shared marker files: our own, Open GTA 6 Map (CC BY 4.0), GTAVIMap by jeanropke (data reuse allowed)
 const DATA=['data/markers.json','data/open-gta6-map.json','data/gtavimap.json'];
 const H=window.claude?.hot;H?.snapshot?.(()=>S);
-const boot=d=>{if(d&&d.col)S={...S,...d};draw();hash();
+const boot=d=>{if(d&&d.col)S={...S,...d};draw();
  Promise.all(DATA.map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]))).then(l=>l.flat()).then(a=>{if(!Array.isArray(a))return;D=a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,500),...(typeof o.set==='string'?{set:o.set.slice(0,60)}:{})}));if(D.length){draw();hash()}}).catch(()=>{})};
 H?.ready?H.ready(boot):boot(H?.data??{});
 }
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-{
-const X=window.LMK,$=i=>document.getElementById(i),el=$('three');
-if(X&&window.THREE){
-let ren,scene,cam,mkG,heads=[],openId=null,anim=null,live=false;
-const K=8,home={t:new THREE.Vector3(0,0,60),r:1250,th:0,ph:.85};
-const tgt=home.t.clone(),sph={r:home.r,th:home.th,ph:home.ph};
-const P=(x,y)=>new THREE.Vector3(x/K-X.MW/K/2,0,y/K-X.MH/K/2);
-const sphG=new THREE.SphereGeometry(5,20,14),stemG=new THREE.CylinderGeometry(.6,.6,1,8);stemG.translate(0,.5,0);
 
-function init(){
- ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.outputEncoding=THREE.sRGBEncoding;el.prepend(ren.domElement);
- scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1620);scene.fog=new THREE.Fog(0x0b1620,1600,4200);
- cam=new THREE.PerspectiveCamera(45,1,1,9000);
- const sea=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshBasicMaterial({color:0x04aeca}));sea.material.color.convertSRGBToLinear();sea.rotation.x=-Math.PI/2;sea.position.y=-.5;scene.add(sea);
- const tex=new THREE.TextureLoader().load('map3d.jpg',()=>{});tex.encoding=THREE.sRGBEncoding;tex.anisotropy=ren.capabilities.getMaxAnisotropy();
- const plane=new THREE.Mesh(new THREE.PlaneGeometry(X.MW/K,X.MH/K),new THREE.MeshBasicMaterial({map:tex}));plane.rotation.x=-Math.PI/2;scene.add(plane);
- mkG=new THREE.Group();scene.add(mkG);
- bind();new ResizeObserver(size).observe(el);size();
-}
-function size(){if(!ren)return;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
-function sync(){
- if(!ren)return;mkG.clear();heads=[];const S=X.S();
- for(const m of X.all()){if(!X.vis(m))continue;
-  const c=X.cat(m.k),done=!!S.col[m.id],g=new THREE.Group(),hgt=m.k==='place'?16:26;
-  const mat=new THREE.MeshBasicMaterial({color:m.k==='place'?'#ffffff':c.c,transparent:done,opacity:done?.4:1});
-  const stem=new THREE.Mesh(stemG,new THREE.MeshBasicMaterial({color:0x0b0f13}));stem.scale.y=hgt;
-  const head=new THREE.Mesh(sphG,mat);head.position.y=hgt+4;head.userData.id=m.id;head.userData.k=m.k;
-  g.add(stem,head);g.position.copy(P(m.x,m.y));mkG.add(g);heads.push(head)}
- const pts=S.route.map(X.find).filter(Boolean).map(p=>P(p.x,p.y).setY(32));
- if(pts.length>1){const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0xff4f7b,dashSize:8,gapSize:6}));ln.computeLineDistances();mkG.add(ln)}
- if(openId)card(openId);
-}
-function card(id){
- const m=X.find(id),c=$('card3d');
- if(!m||!X.vis(m)){c.hidden=true;openId=null;return}
- openId=id;c.innerHTML=X.pop(m)+'<button class="x" data-x aria-label="Close">×</button>';c.hidden=false;
- const ta=c.querySelector('[data-note]');ta.oninput=()=>{const S=X.S();ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];X.save()};
-}
-$('card3d').addEventListener('click',e=>{if(e.target.closest('[data-x]')){$('card3d').hidden=true;openId=null;return}
- const b=e.target.closest('[data-act]');if(b&&openId){const id=openId,a=b.dataset.act;X.act(a,id);if(a==='del'){$('card3d').hidden=true;openId=null}else card(id)}});
-function fly(m){anim={a:tgt.clone(),b:P(m.x,m.y),r0:sph.r,r1:Math.min(sph.r,260),t:0};card(m.id)}
-function bind(){
- const cv=ren.domElement,pts=new Map();let drag=null,pinch=0;
- const pan=(dx,dy)=>{const k=sph.r*.0016,f=new THREE.Vector3(Math.sin(sph.th),0,Math.cos(sph.th)),r=new THREE.Vector3(f.z,0,-f.x);
-  tgt.addScaledVector(r,-dx*k).addScaledVector(f,-dy*k);tgt.x=Math.max(-450,Math.min(450,tgt.x));tgt.z=Math.max(-600,Math.min(600,tgt.z))};
- cv.addEventListener('contextmenu',e=>e.preventDefault());
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);anim=null;
-  drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey,m:0};if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
- cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!drag)return;
-  if(pts.size===2){const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
-   if(pinch)sph.r=Math.max(40,Math.min(2600,sph.r*pinch/d));pinch=d;pan((e.clientX-o[0])/2,(e.clientY-o[1])/2);drag.m+=99;return}
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(drag.pan)pan(dx,dy);else{sph.th-=dx*.006;sph.ph=Math.max(.05,Math.min(1.4,sph.ph-dy*.005))}});
- const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(drag&&drag.m<6&&pts.size===0)pick(e);if(pts.size===0)drag=null};
- cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
- cv.addEventListener('wheel',e=>{e.preventDefault();sph.r=Math.max(40,Math.min(2600,sph.r*Math.exp(e.deltaY*.0012)))},{passive:false});
-}
-const ray=new THREE.Raycaster();
-function pick(e){const r=ren.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
- ray.setFromCamera(v,cam);const h=ray.intersectObjects(heads)[0];if(h)card(h.object.userData.id)}
-function frame(){
- if(anim){anim.t=Math.min(1,anim.t+.035);const e=1-Math.pow(1-anim.t,3);tgt.lerpVectors(anim.a,anim.b,e);sph.r=anim.r0+(anim.r1-anim.r0)*e;if(anim.t>=1)anim=null}
- cam.position.set(tgt.x+sph.r*Math.sin(sph.ph)*Math.sin(sph.th),tgt.y+sph.r*Math.cos(sph.ph),tgt.z+sph.r*Math.sin(sph.ph)*Math.cos(sph.th));cam.lookAt(tgt);
- const s=Math.max(.5,Math.min(3.5,cam.position.distanceTo(tgt)/600));heads.forEach(h=>h.parent.scale.setScalar(s));
- ren.render(scene,cam);
-}
-function loop(){if(!live)return;requestAnimationFrame(loop);frame()}
-X.sync=sync;X.fly=fly;X.frame=()=>frame();
-$('v3d').onclick=()=>{X.on3d=!X.on3d;$('three').hidden=!X.on3d;$('map').hidden=X.on3d;$('v3d').textContent=X.on3d?'2D map':'3D view';
- if(X.on3d){try{if(!ren)init()}catch(err){X.on3d=false;$('three').hidden=true;$('map').hidden=false;$('v3d').textContent='3D view';return}
-  sync();size();live=true;loop()}else{live=false;$('card3d').hidden=true;openId=null}};
-$('reset3d').onclick=()=>{anim={a:tgt.clone(),b:home.t.clone(),r0:sph.r,r1:home.r,t:0};sph.th=home.th;sph.ph=home.ph};
-}else if(X){$('v3d').hidden=true}
-}
-</script>
+
 </body>
 </html>

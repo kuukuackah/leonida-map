@@ -13,7 +13,7 @@ const BASE = 'https://gta6.fbritoferreira.com/data';
 const MW = 5869, MH = 8192;
 
 // Their map units (1024-unit square) -> our zoom-4 pixels. Affine fit on the 25 highway shields printed on
-// Rockstar's map (their data/routes.json against the shields measured on our map3d.jpg, x2): median error 7 px.
+// Rockstar's map (their data/routes.json against the shields measured on the half-size map image, x2): median error 7 px.
 const F = { X: [13.100971873976107, 0.00957639965879764, -2308.27605158792], Y: [0.02340792082139842, 13.072834509999453, -2296.662462241802] };
 const toXY = (u, v) => [Math.round(F.X[0] * u + F.X[1] * v + F.X[2]), Math.round(F.Y[0] * u + F.Y[1] * v + F.Y[2])];
 

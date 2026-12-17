@@ -1,6 +1,6 @@
 # Leonida map kit
 
-An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and JavaScript with Leaflet and Three.js from a CDN. There is no build step and no backend.
+An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and JavaScript with MapLibre GL from a CDN (GPU-drawn map, pins, clusters and 3D tilt). There is no build step and no backend.
 
 ## What's in here
 
@@ -8,7 +8,6 @@ An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and
 |---|---|
 | `index.html` | The whole app |
 | `tiles/{z}/{x}/{y}.jpg` | The official map cut into 512 px tiles (zoom 0–4) |
-| `map3d.jpg` | Smaller copy of the map used as the 3D view's texture |
 | `data/markers.json` | Shared markers that every visitor sees |
 | `data/open-gta6-map.json` | About 10,000 locations from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (CC BY 4.0), converted to this map |
 | `scripts/import-open-gta6-map.mjs` | Re-imports that file from their latest data |
