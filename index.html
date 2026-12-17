@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leonida map kit</title>
+<meta name="claude:search" content="An interactive fan map of the state of Leonida built on the official map image with Leaflet. Players filter marker categories, search named places, add their own markers, tick off collectibles, plan routes measured in miles, keep notes and copy shareable marker links. Dark sidebar beside a deep-zoom turquoise map, plus a tilted 3D view of the map; it resembles game companion maps.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12171d;--ink:#e9eef2;--mut:#8fa0ad;--line:#26303a;--card:#1a2129;--acc:#ff4f7b;--sea:#04aeca}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:40px}
+button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#0b0f13;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:8px 16px;flex-wrap:wrap}
+header h1{font:600 24px/1.05 Oswald,sans-serif;margin:0;letter-spacing:.02em;text-transform:none}
+header h1 span{color:var(--acc)}
+.prog{flex:1;display:flex;align-items:center;gap:10px;min-width:160px}
+.prog div{flex:1;height:8px;border-radius:4px;background:#ffffff1a;overflow:hidden;max-width:320px}
+.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.prog em{font-style:normal;font-weight:600;font-size:14px;color:var(--mut)}
+</style>
+<header>
+  <h1>Leonida <span>map kit</span></h1>
+  <div class="prog" title="Collectibles found"><div><i id="pbar"></i></div><em id="ptxt">No collectibles yet</em></div>
+  <button id="v3d">3D view</button>
+  <button id="panelBtn" aria-controls="side">Panel</button>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+body.closed aside{display:none}body.closed main{grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;min-height:0}#map,#three{position:absolute;inset:0}
+#map{background:var(--sea)}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;border:0;border-radius:0;background:none;font-weight:600;color:var(--mut);border-bottom:3px solid transparent}
+nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{display:none;padding:14px;overflow:auto;flex:1}
+.pane.on{display:block}
+.pane h2{font:600 18px/1.1 Oswald,sans-serif;margin:18px 0 8px;letter-spacing:.02em}
+.pane h2:first-child{margin-top:0}
+.note{font-size:13px;color:var(--mut);margin:6px 0 10px}
+input[type=search],input[type=text],textarea,select{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+textarea{min-height:70px;resize:vertical;font-size:14px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.row button{flex:1 1 auto}
+.cat{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:4px 9px;padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.cat input{width:18px;height:18px;accent-color:var(--acc)}
+.cat .blip{position:static;width:24px;height:24px;border-width:0}
+.cat em{font-style:normal;font-size:13px;color:var(--mut)}
+.cat b{grid-column:2/-1;height:4px;border-radius:2px;background:linear-gradient(var(--c),var(--c)) 0/var(--p) 100% no-repeat,var(--line)}
+.sw{display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer}
+.sw input{width:18px;height:18px;accent-color:var(--acc)}
+.res button,.stop{display:flex;width:100%;text-align:left;justify-content:space-between;gap:8px;margin:4px 0;align-items:center}
+.res small,.stop small{color:var(--mut)}
+.stop span{flex:1}
+.stop b{background:var(--acc);color:#fff;border-radius:10px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px}
+.big{font:600 36px/1 Oswald,sans-serif;margin:4px 0}
+.pinrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;margin:6px 0;align-items:center}
+.pinrow .blip{position:static;width:24px;height:24px;border-width:0}
+label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px;background:var(--card)}
+.keys{font-size:13px;color:var(--mut);display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}aside{order:2;border-right:0;border-top:1px solid var(--line);max-height:48dvh}}
+</style>
+<main>
+<aside id="side">
+  <nav>
+    <button data-tab="layers" class="on">Layers</button>
+    <button data-tab="add">Add</button>
+    <button data-tab="route">Route</button>
+    <button data-tab="tools">Tools</button>
+  </nav>
+
+  <section class="pane on" data-pane="layers">
+    <input type="search" id="q" placeholder="Search places and markers  ( / )" aria-label="Search">
+    <div class="res" id="res"></div>
+    <label class="sw"><input type="checkbox" id="hide"> Hide collected <kbd>H</kbd></label>
+    <div class="row"><button data-act="nearest">Nearest uncollected <kbd>N</kbd></button></div>
+    <div class="row"><button data-act="all">Show all</button><button data-act="none">Hide all</button></div>
+    <div id="cats"></div>
+    <p class="note">Places come from labels on the official map, so their pins are approximate. Other categories fill up as you or contributors add markers; “of 480” is the in-game total reported by guide sites.</p>
+  </section>
+
+  <section class="pane" data-pane="add">
+    <h2>Add a marker</h2>
+    <label class="f" for="nk">Category</label>
+    <select id="nk"></select>
+    <label class="f" for="nt">Name (optional)</label>
+    <input type="text" id="nt" placeholder="e.g. Package behind the pier">
+    <div class="row"><button data-act="addpin" id="addBtn">Place on map <kbd>P</kbd></button></div>
+    <p class="note">Press the button, then click the spot on the map.</p>
+    <p class="note">Found something in the game? Place it here, open the marker and press <b>Suggest for the map</b> to send it for review on GitHub.</p>
+    <h2>Your markers</h2>
+    <div id="plist"></div>
+  </section>
+
+  <section class="pane" data-pane="route">
+    <h2>Route planner</h2>
+    <p class="note">Open any marker and press “Add to route”. Distances are straight-line, using the scale bar printed on the official map.</p>
+    <div class="big" id="rkm">0.0 mi</div>
+    <p class="note" id="rsum">No stops yet</p>
+    <div class="row"><button data-act="opt">Shortest order</button><button data-act="rcol">Collect all</button><button data-act="rclr">Clear</button></div>
+    <div id="rlist"></div>
+  </section>
+
+  <section class="pane" data-pane="tools">
+    <h2>Fast logging</h2>
+    <p class="note">Turn this on while you play: every click on the map logs a spot in the category chosen on the Add tab. Then add them all in one go.</p>
+    <label class="sw"><input type="checkbox" id="dev"> Logger on <kbd>D</kbd></label>
+    <p class="note" id="cur">Cursor: –</p>
+    <textarea id="log" aria-label="Logged spots" placeholder="Logged spots appear here"></textarea>
+    <div class="row"><button data-act="logadd">Add all as markers</button><button data-act="logcopy">Copy</button><button data-act="logclr">Clear</button></div>
+    <h2>Share with everyone</h2>
+    <p class="note">Copies your markers in the format of <code>data/markers.json</code>. Paste it into that file on GitHub and every visitor will see them.</p>
+    <div class="row"><button data-act="pub">Copy as markers.json</button></div>
+    <h2>Suggest locations</h2>
+    <p class="note">Send your loot markers to the map for review. This opens a new GitHub issue with the details filled in. Only send spots you found yourself in the game, not ones copied from another map or guide.</p>
+    <div class="row"><button data-act="suggestall">Suggest all my markers</button></div>
+    <h2>Backup</h2>
+    <p class="note">Copy your progress, notes, markers and route as text, or paste a backup to restore it.</p>
+    <textarea id="io" aria-label="Backup text" placeholder="Backup text"></textarea>
+    <div class="row"><button data-act="exp">Copy backup</button><button data-act="imp">Load backup</button><button data-act="reset" id="resetBtn">Reset all</button></div>
+    <h2>Shortcuts</h2>
+    <div class="keys"><kbd>/</kbd><span>Search</span><kbd>N</kbd><span>Fly to nearest uncollected</span><kbd>H</kbd><span>Hide collected</span><kbd>P</kbd><span>Place a marker</span><kbd>D</kbd><span>Logger</span><kbd>3</kbd><span>Switch 2D / 3D</span><kbd>Esc</kbd><span>Cancel / close</span></div>
+  </section>
+</aside>
+<div id="stage"><div id="map" aria-label="Map of Leonida"></div>
+<div id="three" hidden><div id="card3d" hidden></div><div class="bar3d"><button id="reset3d">Reset view</button></div><p class="hint3d">Drag to orbit · right-drag or Shift-drag to pan · scroll or pinch to zoom</p></div></div>
+</main>
+
+<style>
+.blip{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid #0b0f13;box-shadow:0 2px 6px #0008;display:grid;place-items:center}
+.blip svg{width:62%;height:62%;fill:var(--ic,#fff)}
+.blip.done{opacity:.45;filter:grayscale(.6)}
+.blip.pl{width:22px;height:22px}
+.rn{background:var(--acc);color:#fff;font:600 11px Inter,sans-serif;border-radius:9px;width:18px;height:18px;display:grid;place-items:center;border:2px solid #fff}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
+.leaflet-container a.leaflet-popup-close-button{color:var(--mut)}
+.leaflet-popup-content{margin:14px}
+.leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--line)}
+.pop small{font-weight:600;display:block}
+.pop b{font:600 19px/1.15 Oswald,sans-serif;display:block;margin:2px 0;letter-spacing:.01em}
+.pop p{margin:4px 0 8px;color:var(--mut);font-size:13px}
+.pop button{padding:6px 9px;min-height:36px;font-size:13px}
+.leaflet-container{font-family:Inter,system-ui,sans-serif}
+.placing #map{cursor:crosshair}
+#three{background:#0b1620;touch-action:none;overflow:hidden}#three canvas{display:block}
+#card3d{position:absolute;top:12px;left:12px;width:min(280px,calc(100% - 24px));background:var(--card);border-radius:12px;padding:14px;box-shadow:0 8px 30px #0008;z-index:2}
+#card3d .x{position:absolute;top:6px;right:6px;min-height:32px;padding:2px 10px;border:0}
+.bar3d{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.hint3d{position:absolute;left:12px;bottom:6px;margin:0;font-size:12px;color:var(--mut);background:#0b0f13cc;padding:3px 8px;border-radius:6px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0b0f13;border:1px solid var(--line);color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:2000;font-size:14px}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const MW=5869,MH=8192,Z=4,PPM=656.5,KEY='leomap.v2',$=i=>document.getElementById(i);
+// GitHub repository that receives location suggestions (owner/name)
+const REPO='kuukuackah/leonida-map';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={
+ place:'<path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/>',
+ card:'<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z"/>',
+ under:'<path d="M12 3a2.5 2.5 0 0 1 1 4.8V10h3v2h-3v6.9a6 6 0 0 0 4.6-3.9H16l3-3 3 3h-2.2A8.5 8.5 0 0 1 3.2 15H1l3-3 3 3H6.4A6 6 0 0 0 11 18.9V12H8v-2h3V7.8A2.5 2.5 0 0 1 12 3z"/>',
+ waink:'<path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>',
+ stunt:'<path d="M2 19h20V7z"/>',
+ meteor:'<path d="M3 3l9 6-1.5 1L3 3zm4 1l7 4.5-1 1.2zM14.5 9.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/>',
+ coin:'<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm-1 2h2v8h-2z"/>',
+ book:'<path d="M4 4h6a2 2 0 0 1 2 2 2 2 0 0 1 2-2h6v15h-6a2 2 0 0 0-2 2 2 2 0 0 0-2-2H4z"/>',
+ animal:'<path d="M12 12c-3.5 0-6 3.5-6 5.5S8 20.5 12 20.5s6-1 6-3-2.5-5.5-6-5.5z"/><circle cx="5.5" cy="9.5" r="2.2"/><circle cx="9.5" cy="5.5" r="2.2"/><circle cx="14.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="9.5" r="2.2"/>',
+ safe:'<path d="M3 11.5L12 4l9 7.5V21h-6v-6H9v6H3z"/>',
+ store:'<path d="M5 8h14l-1.2 13H6.2zM9 8a3 3 0 0 1 6 0h-1.8a1.2 1.2 0 0 0-2.4 0z"/>',
+ mine:'<path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>'
+};
+// Collection types and in-game totals as reported by guide sites (Nov–Dec 2026)
+const cats=[
+ {k:'place',n:'Places',one:'Place',c:'#ffffff',ic:'#12171d'},
+ {k:'card',n:'Collectible cards',one:'Collectible card',c:'#ff4f7b',col:1,tot:480},
+ {k:'under',n:'Underwater discoveries',one:'Underwater discovery',c:'#1fa3d6',col:1,tot:33},
+ {k:'waink',n:'WAiNK scans',one:'WAiNK scan',c:'#e94bd2',col:1,tot:108},
+ {k:'stunt',n:'Stunt jumps',one:'Stunt jump',c:'#f28c18',col:1},
+ {k:'meteor',n:'Meteorites',one:'Meteorite',c:'#a06a3c',col:1},
+ {k:'coin',n:'Gold doubloons',one:'Gold doubloon',c:'#d9b800',col:1},
+ {k:'book',n:'Magazines and books',one:'Magazine',c:'#9257f2',col:1},
+ {k:'animal',n:'Legendary animals',one:'Legendary animal',c:'#25a95f',col:1,tot:9},
+ {k:'safe',n:'Safehouses',one:'Safehouse',c:'#3d7dff'},
+ {k:'store',n:'Stores',one:'Store',c:'#6f8a99'},
+ {k:'mine',n:'My markers',one:'Marker',c:'#5f6f7c'}
+];
+const cat=k=>cats.find(c=>c.k===k)||cats[cats.length-1];
+const blip=(k,done)=>{const c=cat(k);return `<div class="blip${done?' done':''}${k==='place'?' pl':''}" style="--c:${c.c};--ic:${c.ic||'#fff'}"><svg viewBox="0 0 24 24">${I[k]||I.mine}</svg></div>`};
+
+// Named places, read off the official map's labels (positions approximate)
+const PL=[['Vice City',683,729],['Vice Beach',893,684],['Vice City International Airport (VCIA)',571,802],['Port Gellhorn',302,490],['Kelly County',419,546],['Leonard County',715,492],['Lummox County',498,259],['Mariana County',406,1040],['Vice-Dale County',740,808],['Hamlet',565,972],['Grassrivers',447,940],['Key Lento',571,1190],['Mile Zero Air Station',261,1243],['Southwind',316,1222],['Draper Island',228,404],['Capri',273,740],['Ambrosia',561,489],['Belville',670,547],['Millport',672,301],['Bonanza',481,171],['Grayson',373,284],['Waning Sands',759,440],['Lake Leonida',614,425],['Buckskin Swamp',466,632],['Breakwater Quarry',430,823],['Little Cuba',674,748],['Downtown',720,750],['Watson Bay',428,1000],['Mount Kalaga National Park',498,296],['Washington Beach',900,618],['Tequesta',688,840],['Port Vice City',812,782],['Big Pine',388,880],['Emerald Springs',455,583],['Frogswater',440,468],['Stockyard',742,626],['Rockridge',665,697],['Crosstown',715,694],['Gellhorn',342,622],['Pelican Valley',552,1040],['Shoreless Keys',614,1082],['Corsair Key',688,1052],['Catalan Key',748,910],['Dalton Island',866,838],['Riquezas Keys',190,1180],['Abismo Key',446,1278],['Belpoint',152,770],['Sandbars',83,560],['Crude Islands',138,606],['Zephyr Islands',232,338],['Featherstone Islands',350,192],['Hyde Island',582,132],['Frampton Islands',656,178],['Little Hardin Island',798,326],['Bobcat Key',316,908]];
+const SC=MW/1003;
+const M=PL.map(([t,x,y])=>({id:'pl-'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),k:'place',x:Math.round(x*SC),y:Math.round(y*SC+18),t,d:'Named on the official map. Pin is approximate.'}));
+
+let D=[];
+let S={col:{},off:{},notes:{},pins:[],route:[],hide:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const all=()=>M.concat(D,S.pins.map(p=>({...p,k:p.k||'mine',d:p.d||'Added by you'})));
+const find=id=>all().find(m=>m.id===id);
+const vis=m=>!S.off[m.k]&&!(S.hide&&S.col[m.id]);
+const near=(x,y)=>M.reduce((a,p)=>Math.hypot(x-p.x,y-p.y)<Math.hypot(x-a.x,y-a.y)?p:a).t;
+let placing=false,dev=false,resetArm=false;
+
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1800)};
+const copy=(t,box)=>{if(box)$(box).value=t;navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Copy blocked here. Select the text and copy it'))};
+
+const map=L.map('map',{crs:L.CRS.Simple,minZoom:-1,maxZoom:6,zoomSnap:.25,zoomDelta:.5,attributionControl:false,zoomControl:false});
+const ll=(x,y)=>map.unproject([x,y],Z);
+const xy=l=>{const p=map.project(l,Z);return[Math.round(p.x),Math.round(p.y)]};
+const B=L.latLngBounds(ll(0,MH),ll(MW,0));
+L.tileLayer('tiles/{z}/{x}/{y}.jpg',{tileSize:512,minNativeZoom:0,maxNativeZoom:4,minZoom:-1,maxZoom:6,bounds:B,noWrap:true,keepBuffer:4}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+map.fitBounds(B);map.setMaxBounds(B.pad(.25));
+const layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map);
+const mk={};
+
+function pop(m){
+ const c=cat(m.k),inR=S.route.includes(m.id),c2=m.k==='place'?'var(--mut)':c.c;
+ return `<div class="pop" data-id="${esc(m.id)}"><small style="color:${c2}">${c.n}</small><b>${esc(m.t)}</b><p>${m.k==='place'?'':'Near '+esc(near(m.x,m.y))+' · '}${esc(m.d)}</p>
+ <textarea data-note placeholder="Your note">${esc(S.notes[m.id]||'')}</textarea>
+ <div class="row">${c.col?`<button data-act="col">${S.col[m.id]?'Collected ✓':'Mark collected'}</button>`:''}<button data-act="route">${inR?'Remove from route':'Add to route'}</button><button data-act="share">Copy link</button>${S.pins.some(p=>p.id===m.id)?(cat(m.k).k!=='mine'?'<button data-act="suggest">Suggest for the map</button>':'')+'<button data-act="del">Delete</button>':''}</div></div>`;
+}
+
+function draw(){
+ layer.clearLayers();for(const k in mk)delete mk[k];
+ for(const m of all()){
+  if(!vis(m))continue;const s=m.k==='place'?22:30;
+  const o=L.marker(ll(m.x,m.y),{title:m.t,riseOnHover:true,icon:L.divIcon({className:'',html:blip(m.k,S.col[m.id]),iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2]})});
+  o.bindPopup(()=>pop(m),{minWidth:230,maxWidth:270});o.addTo(layer);mk[m.id]=o;
+ }
+ drawRoute();side();window.LMK?.sync?.();
+}
+function drawRoute(){
+ rl.clearLayers();const pts=S.route.map(find).filter(Boolean);
+ if(pts.length>1)L.polyline(pts.map(p=>ll(p.x,p.y)),{color:'#ff4f7b',weight:4,dashArray:'8 8',interactive:false}).addTo(rl);
+ pts.forEach((p,i)=>L.marker(ll(p.x,p.y),{interactive:false,icon:L.divIcon({className:'',html:`<div class="rn">${i+1}</div>`,iconSize:[18,18],iconAnchor:[-6,24]})}).addTo(rl));
+}
+const mi=pts=>pts.reduce((a,p,i)=>i?a+Math.hypot(p.x-pts[i-1].x,p.y-pts[i-1].y):0,0)/PPM;
+
+function side(){
+ const A=all();
+ $('cats').innerHTML=cats.map(c=>{const ms=A.filter(m=>m.k===c.k),d=ms.filter(m=>S.col[m.id]).length,p=c.col&&ms.length?d/ms.length*100:0;
+  return `<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`}).join('');
+ const cm=A.filter(m=>cat(m.k).col),cd=cm.filter(m=>S.col[m.id]).length;
+ $('pbar').style.width=(cm.length?cd/cm.length*100:0)+'%';$('ptxt').textContent=cm.length?`${Math.round(cd/cm.length*100)}% · ${cd}/${cm.length} found`:'No collectibles yet';
+ $('hide').checked=!!S.hide;
+ const pts=S.route.map(find).filter(Boolean);
+ $('rkm').textContent=mi(pts).toFixed(1)+' mi';
+ $('rsum').textContent=pts.length?`${pts.length} stop${pts.length>1?'s':''} · about ${(mi(pts)*1.609).toFixed(1)} km`:'No stops yet';
+ $('rlist').innerHTML=pts.map((p,i)=>`<div class="stop"><b>${i+1}</b><span>${esc(p.t)}<br><small>${esc(cat(p.k).n)}${S.col[p.id]?' · collected':''}</small></span><button data-act="go" data-id="${esc(p.id)}">Go</button><button data-act="rmstop" data-id="${esc(p.id)}" aria-label="Remove stop">×</button></div>`).join('');
+ $('plist').innerHTML=S.pins.length?S.pins.slice().reverse().map(p=>`<div class="pinrow">${blip(p.k||'mine')}<input type="text" value="${esc(p.t)}" data-pin="${esc(p.id)}" aria-label="Marker name"><button data-act="go" data-id="${esc(p.id)}">Go</button><button data-act="del" data-id="${esc(p.id)}" aria-label="Delete marker">×</button></div>`).join(''):'<p class="note">Nothing added yet.</p>';
+ results();
+}
+function results(){
+ const q=$('q').value.trim().toLowerCase();
+ if(!q){$('res').innerHTML='';return}
+ const r=all().filter(m=>(m.t+' '+cat(m.k).n+' '+(S.notes[m.id]||'')).toLowerCase().includes(q)).slice(0,12);
+ $('res').innerHTML=r.length?r.map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join(''):'<p class="note">Nothing matches.</p>';
+}
+function go(id){
+ const m=find(id);if(!m)return;
+ delete S.off[m.k];if(S.hide&&S.col[m.id])S.hide=false;
+ save();draw();
+ if(window.LMK?.on3d){LMK.fly(m);return}
+ map.flyTo(ll(m.x,m.y),Math.max(map.getZoom(),2.5),{duration:.7});
+ setTimeout(()=>mk[id]?.openPopup(),800);
+ if(innerWidth<=760)document.body.classList.add('closed');
+}
+const reopen=id=>{if(!window.LMK?.on3d)mk[id]?.openPopup()};
+const newPin=(x,y,k,t)=>{const c=cat(k),n=S.pins.filter(p=>p.k===k).length+1,id='m-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.pins.push({id,k,x,y,t:t||`${c.one} ${n}`});delete S.off[k];return id};
+
+// Suggest a location: opens a pre-filled GitHub issue for review
+const loot=p=>p&&cats.some(c=>c.k===p.k&&c.k!=='mine'&&c.k!=='place');
+const entry=p=>{const o={k:p.k,x:p.x,y:p.y,t:String(p.t||'').slice(0,80)},d=(S.notes[p.id]||'').trim().slice(0,200);if(d)o.d=d;return o};
+const issue=(title,list)=>{
+ const body=`Suggested from the map. A maintainer reviews it and adds it to \`data/markers.json\`.
+
+**Where exactly is it?** (floor, landmark, how to reach it)
+
+
+**Location data** (don't edit unless the pin is wrong)
+\`\`\`json
+${JSON.stringify(list,null,1)}
+\`\`\`
+
+- [ ] I found ${list.length>1?'these':'this'} myself in the game. Not copied from another fan map or guide site.
+`;
+ const u=`https://github.com/${REPO}/issues/new?`+new URLSearchParams({title,body,labels:'location'});
+ if(u.length>8000)return toast('Too many markers for one suggestion. Delete some or send them in batches');
+ open(u,'_blank','noopener');toast('Opening GitHub…')};
+
+function act(a,id){
+ if(a==='col'){S.col[id]?delete S.col[id]:S.col[id]=1;save();draw();reopen(id);toast(S.col[id]?'Marked collected':'Unmarked')}
+ else if(a==='route'){const i=S.route.indexOf(id);i<0?S.route.push(id):S.route.splice(i,1);save();drawRoute();side();window.LMK?.sync?.();reopen(id);toast(i<0?'Added to route':'Removed from route')}
+ else if(a==='share')copy(location.href.split('#')[0]+'#m-'+id,'io');
+ else if(a==='del'){S.pins=S.pins.filter(p=>p.id!==id);S.route=S.route.filter(r=>r!==id);delete S.col[id];delete S.notes[id];save();map.closePopup();draw();toast('Marker deleted')}
+ else if(a==='go')go(id);
+ else if(a==='suggest'){const p=S.pins.find(p=>p.id===id);if(!loot(p))return toast('Only loot markers can be suggested');issue(`Location: ${cat(p.k).one} · ${String(p.t).slice(0,60)}`,[entry(p)])}
+ else if(a==='suggestall'){const ps=S.pins.filter(loot);if(!ps.length)return toast('No loot markers yet. Add some on the Add tab');issue(`Locations: ${ps.length} marker${ps.length>1?'s':''} (${[...new Set(ps.map(p=>cat(p.k).n))].join(', ')})`.slice(0,120),ps.map(entry))}
+ else if(a==='rmstop'){S.route=S.route.filter(r=>r!==id);save();draw()}
+ else if(a==='rclr'){S.route=[];save();draw()}
+ else if(a==='rcol'){S.route.forEach(r=>{if(cat(find(r)?.k).col)S.col[r]=1});save();draw();toast('Collectibles on the route ticked off')}
+ else if(a==='opt'){const pts=S.route.map(find).filter(Boolean);if(pts.length<3)return toast('Add at least 3 stops');const before=mi(pts),out=[pts.shift()];
+  while(pts.length){const l=out[out.length-1];let bi=0;pts.forEach((p,i)=>{if(Math.hypot(p.x-l.x,p.y-l.y)<Math.hypot(pts[bi].x-l.x,pts[bi].y-l.y))bi=i});out.push(pts.splice(bi,1)[0])}
+  S.route=out.map(p=>p.id);save();draw();toast(`Saved ${(before-mi(out)).toFixed(1)} mi`)}
+ else if(a==='all'){S.off={};save();draw()}
+ else if(a==='none'){cats.forEach(c=>S.off[c.k]=1);save();draw()}
+ else if(a==='nearest'){const c=xy(map.getCenter());const r=all().filter(m=>!S.off[m.k]&&!S.col[m.id]&&cat(m.k).col).sort((p,q)=>Math.hypot(p.x-c[0],p.y-c[1])-Math.hypot(q.x-c[0],q.y-c[1]))[0];r?go(r.id):toast('No uncollected collectibles in the visible layers')}
+ else if(a==='addpin'){if(window.LMK?.on3d)$('v3d').click();placing=!placing;document.body.classList.toggle('placing',placing);$('addBtn').textContent=placing?'Click the map… (Esc to cancel)':'Place on map';if(placing&&innerWidth<=760)document.body.classList.add('closed')}
+ else if(a==='logcopy')copy($('log').value);
+ else if(a==='logclr')$('log').value='';
+ else if(a==='logadd'){try{const arr=JSON.parse('['+$('log').value.trim().replace(/,\s*$/,'')+']');let n=0;arr.forEach(o=>{if(Number.isFinite(o.x)&&Number.isFinite(o.y)){newPin(Math.round(o.x),Math.round(o.y),cats.some(c=>c.k===o.k)&&o.k!=='place'?o.k:'mine',typeof o.t==='string'?o.t.slice(0,80):'');n++}});save();draw();$('log').value='';toast(`Added ${n} marker${n===1?'':'s'}`)}catch(e){toast('The log isn’t valid. Clear it and log again')}}
+ else if(a==='pub'){const out=D.concat(S.pins.map(p=>({id:'d-'+p.id.replace(/^m-/,''),k:p.k||'mine',x:p.x,y:p.y,t:p.t,...(p.d?{d:p.d}:{})})));copy(JSON.stringify(out,null,1),'io');toast(`${out.length} markers copied`)}
+ else if(a==='exp')copy(JSON.stringify(S),'io');
+ else if(a==='imp'){try{const d=JSON.parse($('io').value);if(!d||typeof d!=='object'||!d.col)throw 0;S={col:{},off:{},notes:{},pins:[],route:[],hide:false,...d};save();draw();toast('Backup loaded')}catch(e){toast('That doesn’t look like a backup')}}
+ else if(a==='reset'){if(!resetArm){resetArm=true;$('resetBtn').textContent='Press again to reset';setTimeout(()=>{resetArm=false;$('resetBtn').textContent='Reset all'},3000);return}S={col:{},off:{},notes:{},pins:[],route:[],hide:false};save();draw();resetArm=false;$('resetBtn').textContent='Reset all';toast('Everything reset')}
+}
+
+const tab=n=>{document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('on',p.dataset.pane===n))};
+$('nk').innerHTML=cats.filter(c=>c.k!=='place').map(c=>`<option value="${c.k}">${c.n}</option>`).join('');
+
+$('side').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t)return tab(t.dataset.tab);const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b.dataset.id)});
+$('side').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.cat){t.checked?delete S.off[t.dataset.cat]:S.off[t.dataset.cat]=1;save();draw()}
+ else if(t.id==='hide'){S.hide=t.checked;save();draw()}
+ else if(t.id==='dev'){dev=t.checked}
+ else if(t.dataset.pin){draw()}});
+$('side').addEventListener('input',e=>{const t=e.target;
+ if(t.id==='q')results();
+ else if(t.dataset.pin){const p=S.pins.find(p=>p.id===t.dataset.pin);if(p){p.t=t.value||cat(p.k).one;save()}}});
+
+map.on('popupopen',e=>{const el=e.popup.getElement(),pp=el.querySelector('.pop');if(!pp)return;const id=pp.dataset.id;
+ el.onclick=ev=>{const b=ev.target.closest('[data-act]');if(b)act(b.dataset.act,id)};
+ const ta=el.querySelector('[data-note]');ta.oninput=()=>{ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];save()}});
+map.on('click',e=>{const[x,y]=xy(e.latlng);if(x<0||y<0||x>MW||y>MH)return;
+ if(placing){const id=newPin(x,y,$('nk').value,$('nt').value.trim().slice(0,80));$('nt').value='';placing=false;document.body.classList.remove('placing');$('addBtn').textContent='Place on map';save();draw();reopen(id);return}
+ if(dev){$('log').value+=`{"k":"${$('nk').value}","x":${x},"y":${y}},\n`;toast(`Logged ${cat($('nk').value).one.toLowerCase()} at ${x}, ${y}`)}});
+map.on('mousemove',e=>{if(dev){const[x,y]=xy(e.latlng);$('cur').textContent=`Cursor: x ${x}, y ${y} · near ${near(x,y)}`}});
+
+$('panelBtn').onclick=()=>document.body.classList.toggle('closed');
+addEventListener('keydown',e=>{
+ if(e.target.closest('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
+ const k=e.key.toLowerCase();
+ if(k==='/'){e.preventDefault();document.body.classList.remove('closed');tab('layers');$('q').focus()}
+ else if(k==='n')act('nearest');
+ else if(k==='h'){S.hide=!S.hide;save();draw();toast(S.hide?'Hiding collected':'Showing collected')}
+ else if(k==='p'){tab('add');act('addpin')}
+ else if(k==='d'){dev=!dev;$('dev').checked=dev;toast(dev?'Logger on':'Logger off')}
+ else if(k==='3')$('v3d').click();
+ else if(k==='escape'){if(placing)act('addpin');map.closePopup()}});
+const hash=()=>{const h=location.hash.slice(1);if(h.startsWith('m-'))go(h.slice(2))};
+addEventListener('hashchange',hash);
+new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+
+window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM};
+const H=window.claude?.hot;H?.snapshot?.(()=>S);
+const boot=d=>{if(d&&d.col)S={...S,...d};draw();hash();
+ fetch('data/markers.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(!Array.isArray(a))return;D=a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,200)}));if(D.length){draw();hash()}}).catch(()=>{})};
+H?.ready?H.ready(boot):boot(H?.data??{});
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const X=window.LMK,$=i=>document.getElementById(i),el=$('three');
+if(X&&window.THREE){
+let ren,scene,cam,mkG,heads=[],openId=null,anim=null,live=false;
+const K=8,home={t:new THREE.Vector3(0,0,60),r:1250,th:0,ph:.85};
+const tgt=home.t.clone(),sph={r:home.r,th:home.th,ph:home.ph};
+const P=(x,y)=>new THREE.Vector3(x/K-X.MW/K/2,0,y/K-X.MH/K/2);
+const sphG=new THREE.SphereGeometry(5,20,14),stemG=new THREE.CylinderGeometry(.6,.6,1,8);stemG.translate(0,.5,0);
+
+function init(){
+ ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.outputEncoding=THREE.sRGBEncoding;el.prepend(ren.domElement);
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1620);scene.fog=new THREE.Fog(0x0b1620,1600,4200);
+ cam=new THREE.PerspectiveCamera(45,1,1,9000);
+ const sea=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshBasicMaterial({color:0x04aeca}));sea.material.color.convertSRGBToLinear();sea.rotation.x=-Math.PI/2;sea.position.y=-.5;scene.add(sea);
+ const tex=new THREE.TextureLoader().load('map3d.jpg',()=>{});tex.encoding=THREE.sRGBEncoding;tex.anisotropy=ren.capabilities.getMaxAnisotropy();
+ const plane=new THREE.Mesh(new THREE.PlaneGeometry(X.MW/K,X.MH/K),new THREE.MeshBasicMaterial({map:tex}));plane.rotation.x=-Math.PI/2;scene.add(plane);
+ mkG=new THREE.Group();scene.add(mkG);
+ bind();new ResizeObserver(size).observe(el);size();
+}
+function size(){if(!ren)return;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+function sync(){
+ if(!ren)return;mkG.clear();heads=[];const S=X.S();
+ for(const m of X.all()){if(!X.vis(m))continue;
+  const c=X.cat(m.k),done=!!S.col[m.id],g=new THREE.Group(),hgt=m.k==='place'?16:26;
+  const mat=new THREE.MeshBasicMaterial({color:m.k==='place'?'#ffffff':c.c,transparent:done,opacity:done?.4:1});
+  const stem=new THREE.Mesh(stemG,new THREE.MeshBasicMaterial({color:0x0b0f13}));stem.scale.y=hgt;
+  const head=new THREE.Mesh(sphG,mat);head.position.y=hgt+4;head.userData.id=m.id;head.userData.k=m.k;
+  g.add(stem,head);g.position.copy(P(m.x,m.y));mkG.add(g);heads.push(head)}
+ const pts=S.route.map(X.find).filter(Boolean).map(p=>P(p.x,p.y).setY(32));
+ if(pts.length>1){const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0xff4f7b,dashSize:8,gapSize:6}));ln.computeLineDistances();mkG.add(ln)}
+ if(openId)card(openId);
+}
+function card(id){
+ const m=X.find(id),c=$('card3d');
+ if(!m||!X.vis(m)){c.hidden=true;openId=null;return}
+ openId=id;c.innerHTML=X.pop(m)+'<button class="x" data-x aria-label="Close">×</button>';c.hidden=false;
+ const ta=c.querySelector('[data-note]');ta.oninput=()=>{const S=X.S();ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];X.save()};
+}
+$('card3d').addEventListener('click',e=>{if(e.target.closest('[data-x]')){$('card3d').hidden=true;openId=null;return}
+ const b=e.target.closest('[data-act]');if(b&&openId){const id=openId,a=b.dataset.act;X.act(a,id);if(a==='del'){$('card3d').hidden=true;openId=null}else card(id)}});
+function fly(m){anim={a:tgt.clone(),b:P(m.x,m.y),r0:sph.r,r1:Math.min(sph.r,260),t:0};card(m.id)}
+function bind(){
+ const cv=ren.domElement,pts=new Map();let drag=null,pinch=0;
+ const pan=(dx,dy)=>{const k=sph.r*.0016,f=new THREE.Vector3(Math.sin(sph.th),0,Math.cos(sph.th)),r=new THREE.Vector3(f.z,0,-f.x);
+  tgt.addScaledVector(r,-dx*k).addScaledVector(f,-dy*k);tgt.x=Math.max(-450,Math.min(450,tgt.x));tgt.z=Math.max(-600,Math.min(600,tgt.z))};
+ cv.addEventListener('contextmenu',e=>e.preventDefault());
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);anim=null;
+  drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey,m:0};if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!drag)return;
+  if(pts.size===2){const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+   if(pinch)sph.r=Math.max(40,Math.min(2600,sph.r*pinch/d));pinch=d;pan((e.clientX-o[0])/2,(e.clientY-o[1])/2);drag.m+=99;return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(drag.pan)pan(dx,dy);else{sph.th-=dx*.006;sph.ph=Math.max(.05,Math.min(1.4,sph.ph-dy*.005))}});
+ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(drag&&drag.m<6&&pts.size===0)pick(e);if(pts.size===0)drag=null};
+ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ cv.addEventListener('wheel',e=>{e.preventDefault();sph.r=Math.max(40,Math.min(2600,sph.r*Math.exp(e.deltaY*.0012)))},{passive:false});
+}
+const ray=new THREE.Raycaster();
+function pick(e){const r=ren.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(v,cam);const h=ray.intersectObjects(heads)[0];if(h)card(h.object.userData.id)}
+function frame(){
+ if(anim){anim.t=Math.min(1,anim.t+.035);const e=1-Math.pow(1-anim.t,3);tgt.lerpVectors(anim.a,anim.b,e);sph.r=anim.r0+(anim.r1-anim.r0)*e;if(anim.t>=1)anim=null}
+ cam.position.set(tgt.x+sph.r*Math.sin(sph.ph)*Math.sin(sph.th),tgt.y+sph.r*Math.cos(sph.ph),tgt.z+sph.r*Math.sin(sph.ph)*Math.cos(sph.th));cam.lookAt(tgt);
+ const s=Math.max(.5,Math.min(3.5,cam.position.distanceTo(tgt)/600));heads.forEach(h=>h.parent.scale.setScalar(s));
+ ren.render(scene,cam);
+}
+function loop(){if(!live)return;requestAnimationFrame(loop);frame()}
+X.sync=sync;X.fly=fly;X.frame=()=>frame();
+$('v3d').onclick=()=>{X.on3d=!X.on3d;$('three').hidden=!X.on3d;$('map').hidden=X.on3d;$('v3d').textContent=X.on3d?'2D map':'3D view';
+ if(X.on3d){try{if(!ren)init()}catch(err){X.on3d=false;$('three').hidden=true;$('map').hidden=false;$('v3d').textContent='3D view';return}
+  sync();size();live=true;loop()}else{live=false;$('card3d').hidden=true;openId=null}};
+$('reset3d').onclick=()=>{anim={a:tgt.clone(),b:home.t.clone(),r0:sph.r,r1:home.r,t:0};sph.th=home.th;sph.ph=home.ph};
+}else if(X){$('v3d').hidden=true}
+}
+</script>
+</body>
+</html>

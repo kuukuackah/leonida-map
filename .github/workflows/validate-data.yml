@@ -1,0 +1,21 @@
+name: Validate map data
+
+on:
+  pull_request:
+    paths: ['data/**', 'index.html', 'scripts/validate-data.mjs']
+  push:
+    branches: [main]
+    paths: ['data/**', 'index.html', 'scripts/validate-data.mjs']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/validate-data.mjs
