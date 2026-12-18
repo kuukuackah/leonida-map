@@ -183,6 +183,11 @@ main{position:relative}
 .maplibregl-popup.tip .maplibregl-popup-tip{display:none}
 .tip b{display:block;font-weight:600}.tip small{color:var(--mut);display:flex;align-items:center;gap:6px}.tip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
 .tip ul{list-style:none;margin:4px 0 0;padding:0}.tip li{display:flex;align-items:center;gap:6px;color:var(--mut)}.tip li em{font-style:normal;color:var(--ink);margin-left:auto;padding-left:12px}
+.setsBtn{width:100%;text-align:left;border:0;background:none;color:var(--mut);font-size:13px;min-height:34px;padding:4px 2px 4px 34px}.setsBtn small{color:var(--mut);opacity:.75;margin-left:4px}.setsBtn:hover{color:var(--ink)}
+.sets{margin:0 0 8px 30px;padding-left:10px;border-left:2px solid var(--line)}.sets .row button{min-height:32px;font-size:13px;padding:4px 8px}
+.set{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.set label{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:6px 0;cursor:pointer;font-size:14px}
+.set input{width:16px;height:16px;accent-color:var(--acc)}.set em{font-style:normal;font-size:12px;color:var(--mut)}.set b{grid-column:2/-1;height:3px;border-radius:2px;background:linear-gradient(var(--c),var(--c)) 0/var(--p) 100% no-repeat,var(--line)}
+.set>button{min-height:28px;padding:2px 8px;font-size:12px;color:var(--mut)}
 .cats-g{margin:14px 0 2px;font:600 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .maplibregl-ctrl-attrib{background:#0b0f13cc!important;color:var(--mut)!important;font-size:11px}.maplibregl-ctrl-attrib a{color:var(--ink)!important}
 .maplibregl-ctrl-attrib-button{filter:invert(1)}
@@ -319,13 +324,15 @@ let S={col:{},off:{},notes:{},pins:[],route:[],hide:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 // Categories marked off start hidden, once: after that the player's choice sticks
-const defaults=()=>{S.seen=S.seen||{};cats.forEach(c=>{if(!S.seen[c.k]){S.seen[c.k]=1;if(c.off)S.off[c.k]=1}})};defaults();
+const defaults=()=>{S.offSet=S.offSet||{};S.seen=S.seen||{};cats.forEach(c=>{if(!S.seen[c.k]){S.seen[c.k]=1;if(c.off)S.off[c.k]=1}})};defaults();
 const all=()=>M.concat(D,S.pins.map(p=>({...p,k:p.k||'mine',d:p.d||'Added by you'})));
 const find=id=>all().find(m=>m.id===id);
 // Search results are highlighted on top of what you've ticked (qf = matching ids); they never untick anything.
 // focus = the location you just opened from a search or link: always shown, with a pulsing ring.
 let qf=null,focus=null;
-const vis=m=>(!S.off[m.k]||(qf&&qf.has(m.id))||m.id===focus)&&!(S.hide&&S.col[m.id]&&m.id!==focus);
+// Card sets can be switched off one by one (S.offSet), under the Collectible cards switch
+const setOff=m=>m.k==='card'&&m.set&&S.offSet&&S.offSet[m.set];
+const vis=m=>((!S.off[m.k]&&!setOff(m))||(qf&&qf.has(m.id))||m.id===focus)&&!(S.hide&&S.col[m.id]&&m.id!==focus);
 // Everyday words people search with, per category
 const ALIAS={weapon:'gun guns firearm firearms arms rifle pistol shotgun smg ammu',range:'gun guns shooting',safebox:'money cash vault',towatm:'money cash atm',atm:'money cash',bank:'money cash heist vault',
  payday:'money cash loan',loot:'box crate chest yellow',package:'drugs stash weed cocaine',vehicle:'car cars ride',spawn:'car cars vehicle vehicles ride boat bike',wyman:'car cars',animal:'legendary hunt hunting',hunting:'animal animals hunt',
@@ -467,12 +474,19 @@ function drawRoute(){
 }
 const mi=pts=>pts.reduce((a,p,i)=>i?a+Math.hypot(p.x-pts[i-1].x,p.y-pts[i-1].y):0,0)/PPM;
 
+// The 18 card sets: a fold-out list under Collectible cards, each with its own switch and found/total count
+function sets(ms){
+ const g={};ms.forEach(m=>{if(m.set)(g[m.set]||=[]).push(m)});const names=Object.keys(g).sort((a,b)=>a.localeCompare(b));if(!names.length)return'';
+ const on=names.filter(n=>!S.offSet[n]).length;
+ return `<button class="setsBtn" data-act="sets" aria-expanded="${!!S.openSets}">${S.openSets?'▾':'▸'} ${names.length} card sets <small>${on===names.length?'all shown':on+' shown'}</small></button>`
+  +(S.openSets?`<div class="sets"><div class="row"><button data-act="setsall">All sets</button><button data-act="setsnone">No sets</button></div>`+names.map(n=>{const a=g[n],d=a.filter(m=>S.col[m.id]).length;
+   return `<div class="set"><label><input type="checkbox" data-set="${esc(n)}" ${S.offSet[n]?'':'checked'}><span>${esc(n)}</span><em>${d}/${a.length}</em><b style="--p:${d/a.length*100}%;--c:${cat('card').c}"></b></label><button data-act="setonly" data-id="${esc(n)}" title="Show only this set">Only</button></div>`}).join('')+'</div>':'')}
 function side(){
  const A=all();
  const by={};A.forEach(m=>(by[m.k]||=[]).push(m));
  $('cats').innerHTML=cats.map((c,i)=>{const ms=by[c.k]||[],d=ms.filter(m=>S.col[m.id]).length,p=c.col&&ms.length?d/ms.length*100:0;
-  return (c.g!==cats[i-1]?.g?`<h3 class="cats-g">${c.g}</h3>`:'')+`<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.lazy&&!lazyDone[c.k]?'loads when on':c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`}).join('');
- const cm=A.filter(m=>cat(m.k).col&&!S.off[m.k]),cd=cm.filter(m=>S.col[m.id]).length;
+  return (c.g!==cats[i-1]?.g?`<h3 class="cats-g">${c.g}</h3>`:'')+`<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.lazy&&!lazyDone[c.k]?'loads when on':c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`+(c.k==='card'?sets(ms):'')}).join('');
+ const cm=A.filter(m=>cat(m.k).col&&!S.off[m.k]&&!setOff(m)),cd=cm.filter(m=>S.col[m.id]).length;
  $('pbar').style.width=(cm.length?cd/cm.length*100:0)+'%';$('ptxt').textContent=cm.length?`${Math.round(cd/cm.length*100)}% · ${cd}/${cm.length} found`:'No collectibles yet';
  $('hide').checked=!!S.hide;
  const pts=S.route.map(find).filter(Boolean);
@@ -532,6 +546,10 @@ ${JSON.stringify(list,null,1)}
  open(u,'_blank','noopener');toast('Opening GitHub…')};
 
 function act(a,id){
+ if(a==='sets'){S.openSets=!S.openSets;save();side();return}
+ if(a==='setsall'||a==='setsnone'||a==='setonly'){const names=[...new Set(all().filter(m=>m.k==='card'&&m.set).map(m=>m.set))];S.offSet={};
+  if(a!=='setsall')names.forEach(n=>{if(a==='setsnone'||n!==id)S.offSet[n]=1});delete S.off.card;save();draw();
+  if(a==='setonly'){fitTo(all().filter(m=>m.k==='card'&&m.set===id));toast(`Showing ${id} cards`)}return}
  if(a==='qshow'){const ms=matches($('q').value);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Highlighting ${ms.length} matches`);return}
  if(a==='qclear'){qf=null;focus=null;draw();toast('Highlights cleared');return}
  if(a==='only'){const ms=all().filter(m=>m.k===id);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Highlighting ${ms.length} ${cat(id).n.toLowerCase()}`);return}
@@ -567,6 +585,7 @@ $('nk').innerHTML=cats.filter(c=>c.k!=='place').map(c=>`<option value="${c.k}">$
 $('side').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t)return tab(t.dataset.tab);const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b.dataset.id)});
 $('side').addEventListener('change',e=>{const t=e.target;
  if(t.dataset.cat){t.checked?delete S.off[t.dataset.cat]:S.off[t.dataset.cat]=1;save();draw()}
+ else if(t.dataset.set){t.checked?delete S.offSet[t.dataset.set]:S.offSet[t.dataset.set]=1;if(t.checked)delete S.off.card;save();draw()}
  else if(t.id==='hide'){S.hide=t.checked;save();draw()}
  else if(t.id==='dev'){dev=t.checked}
  else if(t.dataset.pin){draw()}});
