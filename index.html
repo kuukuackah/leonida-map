@@ -65,6 +65,7 @@ textarea{min-height:70px;resize:vertical;font-size:14px}
 .res button,.stop{display:flex;width:100%;text-align:left;justify-content:space-between;gap:8px;margin:4px 0;align-items:center}
 .res small,.stop small{color:var(--mut)}
 .qcats button{display:flex;width:100%;align-items:center;gap:8px;margin:4px 0;text-align:left}.qcats .blip{width:22px;height:22px;border-width:1.5px;flex:none}.qcats span{flex:1}.qcats .blip span{flex:none;font-size:12px}
+.qmore{width:100%;margin:4px 0 8px;font-size:13px}
 .qall{width:100%;margin:6px 0;background:var(--acc)!important;border-color:var(--acc)!important;color:#fff;font-weight:600}
 .qchip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ff4f7b22;border:1px solid var(--acc);border-radius:8px;padding:6px 6px 6px 10px;margin:6px 0;font-size:13px}.qchip button{min-height:30px;padding:2px 10px}
 .stop span{flex:1}
@@ -282,6 +283,7 @@ const cats=[
  {k:'contact',n:'Contacts and drop-offs',one:'Contact',c:'#e5989b',e:'🤝',off:1,g:'Crime'},
  {k:'easteregg',n:'Secrets and easter eggs',one:'Secret',c:'#b5e48c',e:'🥚',col:1,off:1,g:'Other'},
  {k:'misc',n:'Other',one:'Spot',c:'#ffffff',e:'📍',col:1,off:1,g:'Other'},
+ {k:'spawn',n:'Vehicle spawns (by model)',one:'Vehicle spawn',c:'#9d8df1',e:'🚘',off:1,g:'Other',lazy:'data/vehicle-spawns.json'},
  {k:'place',n:'Places',one:'Place',c:'#ffffff',ic:'#12171d',g:'Places'},
  {k:'safe',n:'Safehouses',one:'Safehouse',c:'#3d7dff',g:'Places'},
  {k:'store',n:'Shops and services',one:'Shop',c:'#6f8a99',off:1,g:'Places'},
@@ -325,7 +327,7 @@ let qf=null;
 const vis=m=>(qf?qf.has(m.id):!S.off[m.k])&&!(S.hide&&S.col[m.id]);
 // Everyday words people search with, per category
 const ALIAS={weapon:'gun guns firearm firearms arms rifle pistol shotgun smg ammu',range:'gun guns shooting',safebox:'money cash vault',towatm:'money cash atm',atm:'money cash',bank:'money cash heist vault',
- payday:'money cash loan',loot:'box crate chest yellow',package:'drugs stash weed cocaine',vehicle:'car cars ride',wyman:'car cars',animal:'legendary hunt hunting',hunting:'animal animals hunt',
+ payday:'money cash loan',loot:'box crate chest yellow',package:'drugs stash weed cocaine',vehicle:'car cars ride',spawn:'car cars vehicle vehicles ride boat bike',wyman:'car cars',animal:'legendary hunt hunting',hunting:'animal animals hunt',
  card:'cards',coin:'gold doubloon treasure',treasure:'gold money',fishing:'fish',transport:'bus train gas fuel',food:'eat drink bar restaurant',store:'shop shops clothes',door:'code keypad',
  payphone:'phone phones',under:'underwater diving',book:'magazine magazines comics',event:'encounter encounters'};
 const hay=m=>(m.t+' '+cat(m.k).n+' '+(ALIAS[m.k]||'')+' '+(m.d||'')+' '+(m.set||'')+' '+(S.notes[m.id]||'')).toLowerCase();
@@ -433,7 +435,7 @@ function openPin(id){
 function bindPop(p,id){const el=p.getElement();if(!el)return;
  el.onclick=ev=>{const b=ev.target.closest('[data-act]');if(b)act(b.dataset.act,id)};
  const ta=el.querySelector('[data-note]');if(ta)ta.oninput=()=>{ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];save()}}
-function draw(){defaults();pins();drawRoute();side()}
+function draw(){defaults();lazy(cats.filter(c=>!S.off[c.k]).map(c=>c.k));pins();drawRoute();side()}
 function drawRoute(){
  if(!ready)return;const pts=S.route.map(find).filter(Boolean),F=pts.map((p,i)=>pt(p,{n:i+1}));
  if(pts.length>1)F.unshift({type:'Feature',geometry:{type:'LineString',coordinates:pts.map(LL)},properties:{}});
@@ -445,7 +447,7 @@ function side(){
  const A=all();
  const by={};A.forEach(m=>(by[m.k]||=[]).push(m));
  $('cats').innerHTML=cats.map((c,i)=>{const ms=by[c.k]||[],d=ms.filter(m=>S.col[m.id]).length,p=c.col&&ms.length?d/ms.length*100:0;
-  return (c.g!==cats[i-1]?.g?`<h3 class="cats-g">${c.g}</h3>`:'')+`<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`}).join('');
+  return (c.g!==cats[i-1]?.g?`<h3 class="cats-g">${c.g}</h3>`:'')+`<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.lazy&&!lazyDone[c.k]?'loads when on':c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`}).join('');
  const cm=A.filter(m=>cat(m.k).col&&!S.off[m.k]),cd=cm.filter(m=>S.col[m.id]).length;
  $('pbar').style.width=(cm.length?cd/cm.length*100:0)+'%';$('ptxt').textContent=cm.length?`${Math.round(cd/cm.length*100)}% · ${cd}/${cm.length} found`:'No collectibles yet';
  $('hide').checked=!!S.hide;
@@ -457,13 +459,18 @@ function side(){
  results();
 }
 function results(){
- const q=$('q').value.trim();
+ const q=$('q').value.trim();if(q.length>2)lazy(cats.map(c=>c.k));
  if(!q){$('res').innerHTML=qf?`<p class="qchip">Showing search on the map <button data-act="qclear">Clear</button></p>`:'';return}
- const all_=matches(q),w=words(q),cs=cats.filter(c=>c.k!=='place'&&rx(w).every(x=>x.test(c.n+' '+(ALIAS[c.k]||''))));
- const n={};all_.forEach(m=>n[m.k]=(n[m.k]||0)+1);
+ const w=words(q),R=rx(w),cs=cats.filter(c=>c.k!=='place'&&R.every(x=>x.test(c.n+' '+(ALIAS[c.k]||''))));
+ // Best first: the categories the words name, then names that match, then matches only in descriptions
+ const inC=new Set(cs.map(c=>c.k)),score=m=>(inC.has(m.k)?0:2)+(R.every(x=>x.test(m.t))?0:1);
+ const all_=matches(q).map((m,i)=>[score(m),i,m]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(e=>e[2]);
+ const n={};all_.forEach(m=>n[m.k]=(n[m.k]||0)+1);cs.sort((a,b)=>(n[b.k]||0)-(n[a.k]||0));
+ const main=cs[0];
  $('res').innerHTML=(qf?`<p class="qchip">Showing ${qf.size} on the map <button data-act="qclear">Clear</button></p>`:'')
-  +(cs.length?`<div class="qcats">${cs.map(c=>`<button data-act="only" data-id="${c.k}">${blip(c.k)}<span>Show all ${esc(c.n)}</span><small>${n[c.k]||0}</small></button>`).join('')}</div>`:'')
-  +(all_.length?`<button class="qall" data-act="qshow">Show all ${all_.length} matches on the map</button>`:'')
+  +(main?`<button class="qall" data-act="only" data-id="${main.k}">Show the ${n[main.k]||0} ${esc(main.n)}</button>`:'')
+  +(cs.length>1?`<div class="qcats">${cs.slice(1).map(c=>`<button data-act="only" data-id="${c.k}">${blip(c.k)}<span>Show ${esc(c.n)}</span><small>${n[c.k]||0}</small></button>`).join('')}</div>`:'')
+  +(all_.length?`<button class="${main?'qmore':'qall'}" data-act="qshow">Show all ${all_.length} matches${main?' (any category)':''} on the map</button>`:'')
   +(all_.length?all_.slice(0,30).map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join('')+(all_.length>30?`<p class="note">+ ${all_.length-30} more. Use “Show all” to see them on the map.</p>`:''):'<p class="note">Nothing matches.</p>');
 }
 // Fit the map around a set of markers
@@ -576,7 +583,12 @@ window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map,lnglat,toPx};
 const DATA=['data/markers.json','data/open-gta6-map.json','data/gtavimap.json'];
 const H=window.claude?.hot;H?.snapshot?.(()=>S);
 const boot=d=>{if(d&&d.col)S={...S,...d};draw();
- Promise.all(DATA.map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]))).then(l=>l.flat()).then(a=>{if(!Array.isArray(a))return;D=a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,500),...(typeof o.set==='string'?{set:o.set.slice(0,60)}:{})}));if(D.length){draw();hash()}}).catch(()=>{})};
+ Promise.all(DATA.map(get)).then(l=>{D=D.concat(clean(l.flat()));draw();hash()}).catch(()=>{})};
+const get=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+const clean=a=>Array.isArray(a)?a.filter(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.y)).map(o=>({id:o.id,k:cats.some(c=>c.k===o.k)?o.k:'mine',x:o.x,y:o.y,t:String(o.t||'Marker').slice(0,80),d:String(o.d||'Shared marker').slice(0,500),...(typeof o.set==='string'?{set:o.set.slice(0,60)}:{})})):[];
+// Big optional files (vehicle spawns) load the first time their category is shown or a search runs
+const lazyDone={};
+function lazy(keys){keys.filter(k=>cat(k).lazy&&!lazyDone[k]).forEach(k=>{lazyDone[k]=1;toast(`Loading ${cat(k).n.toLowerCase()}…`);get(cat(k).lazy).then(a=>{D=D.concat(clean(a));draw();toast(`${cat(k).n}: ${a.length} loaded`)})})}
 H?.ready?H.ready(boot):boot(H?.data??{});
 }
 </script>

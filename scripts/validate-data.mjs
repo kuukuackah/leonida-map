@@ -56,10 +56,12 @@ for (const f of files) {
     if (o.set !== undefined && (typeof o.set !== 'string' || !o.set.trim() || o.set.length > 60)) err('set must be text of at most 60 characters');
 
     if (KEYS.includes(o.k) && Number.isInteger(o.x) && Number.isInteger(o.y)) {
-      const same = (byCat[o.k] ||= []);
-      const dup = same.find(p => Math.hypot(p.x - o.x, p.y - o.y) < 8);
-      if (dup) warnings.push(`${at}: within 8 px of ${dup.at} in the same category. Duplicate?`);
-      same.push({ x: o.x, y: o.y, at });
+      // Grid of 8 px cells per category: only neighbouring cells are compared
+      const grid = (byCat[o.k] ||= new Map()), cx = Math.floor(o.x / 8), cy = Math.floor(o.y / 8);
+      let dup = null;
+      for (let i = -1; i <= 1 && !dup; i++) for (let j = -1; j <= 1 && !dup; j++) dup = (grid.get(`${cx + i},${cy + j}`) || []).find(p => Math.hypot(p.x - o.x, p.y - o.y) < 8);
+      if (dup && o.k !== 'spawn') warnings.push(`${at}: within 8 px of ${dup.at} in the same category. Duplicate?`);
+      const key = `${cx},${cy}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push({ x: o.x, y: o.y, at });
     }
   });
 }

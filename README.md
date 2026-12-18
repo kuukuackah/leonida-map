@@ -12,6 +12,7 @@ An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and
 | `data/open-gta6-map.json` | About 10,000 locations from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (CC BY 4.0), converted to this map |
 | `scripts/import-open-gta6-map.mjs` | Re-imports that file from their latest data |
 | `data/gtavimap.json` | About 2,100 more locations from [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by jeanropke (cards with their sets, payphones, ATMs, legendary animals...) |
+| `data/vehicle-spawns.json` | About 10,500 vehicle spawn points by model, from GTAVIMap; loaded only when that category is switched on or a search runs |
 | `scripts/import-gtavimap.mjs` | Re-imports that file (run after the Open GTA 6 Map import) |
 | `vercel.json` | Long-term caching for tiles; no caching for the data |
 | `scripts/validate-data.mjs` | Checks `data/*.json` (format, unique ids, categories, coordinates) |
@@ -87,7 +88,7 @@ Imported ids start with `d-ofm-` and are built from their ids, so players' progr
 
 More locations come from [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by jeanropke. Its About page allows reusing its data ("subject to the rights of the game's owners"); its source code needs the author's permission, and none of it is used here. The credit shows in the map corner and in each imported card.
 
-Changes made: positions converted from game coordinates, categories merged into this map's, locations already in `open-gta6-map.json` left out (same category within 30 px), generic vehicle spawn points and screenshots left out, legendary animals pinned at the middle of their range. Collectible cards come only from GTAVIMap, because its list is split into the 18 sets.
+Changes made: positions converted from game coordinates, categories merged into this map's, locations already in `open-gta6-map.json` left out (same category within 30 px), vehicle spawn points written to their own file (loaded on demand), screenshots left out, its unique weapons and vehicles used in place of matching Open GTA 6 Map entries, legendary animals pinned at the middle of their range. Collectible cards come only from GTAVIMap, because its list is split into the 18 sets.
 
 ```
 node scripts/import-open-gta6-map.mjs
