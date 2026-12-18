@@ -35,7 +35,7 @@ header h1 span{color:var(--acc)}
   <div class="prog" title="Collectibles found"><div><i id="pbar"></i></div><em id="ptxt">No collectibles yet</em></div>
   <button id="helpBtn" aria-label="How to use this map" title="How to use">?</button>
   <button id="v3d" aria-pressed="false">3D</button>
-  <button id="panelBtn" aria-controls="side">Panel</button>
+  <button id="panelBtn" aria-controls="side">☰ Menu</button>
 </header>
 
 <style>
@@ -172,7 +172,7 @@ main{position:relative}
     <div class="keys"><kbd>/</kbd><span>Search</span><kbd>N</kbd><span>Fly to nearest uncollected</span><kbd>H</kbd><span>Hide collected</span><kbd>P</kbd><span>Place a marker</span><kbd>D</kbd><span>Logger</span><kbd>3</kbd><span>Switch 2D / 3D</span><kbd>Esc</kbd><span>Cancel / close</span></div>
   </section>
 </aside>
-<div id="stage"><div id="map" aria-label="Map of Leonida"></div></div>
+<div id="stage"><div id="map" aria-label="Map of Leonida"></div><button id="openPanel" aria-controls="side">☰ Layers &amp; search</button></div>
 </main>
 
 <style>
@@ -197,6 +197,9 @@ main{position:relative}
 #guide{max-width:min(520px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px #000c}
 #guide::backdrop{background:#0009}#guide h2{font:600 22px/1.1 Oswald,sans-serif;margin:0 0 10px}#guide ol{padding-left:20px;margin:0 0 12px}#guide li{margin:0 0 9px;font-size:14px;color:var(--mut)}#guide li b{color:var(--ink)}#guide em{font-style:normal;color:var(--ink);background:#ffffff12;padding:0 4px;border-radius:4px}
 #guide .primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;flex:1}
+#openPanel{display:none;position:absolute;z-index:5;top:12px;left:12px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;border-radius:22px;padding:8px 16px;min-height:44px;box-shadow:0 6px 18px #0008}
+body.closed #openPanel{display:block}
+@media(max-width:1099px){body:not(.closed) #openPanel{display:none}}
 .setsBtn{width:100%;text-align:left;border:0;background:none;color:var(--mut);font-size:13px;min-height:34px;padding:4px 2px 4px 34px}.setsBtn small{color:var(--mut);opacity:.75;margin-left:4px}.setsBtn:hover{color:var(--ink)}
 .sets{margin:0 0 8px 30px;padding-left:10px;border-left:2px solid var(--line)}.sets .row button{min-height:32px;font-size:13px;padding:4px 8px}
 .set{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.set label{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:6px 0;cursor:pointer;font-size:14px}
@@ -229,7 +232,7 @@ main{position:relative}
 <dialog id="guide" aria-labelledby="guideT"><form method="dialog">
  <h2 id="guideT">How to use the map</h2>
  <ol>
-  <li><b>Pick what to show.</b> Open <em>Panel</em> → <em>Layers</em>. Tap a quick view (<em>Map places</em> shows filling stations, Pay 'n' Spray, gun stores, robbery opportunities and other services; <em>Collectibles</em> shows loot), or tick categories one by one.</li>
+  <li><b>Pick what to show.</b> Tap <em>☰ Layers &amp; search</em> (or <em>☰ Menu</em>). Tap a quick view (<em>Map places</em> shows filling stations, Pay 'n' Spray, gun stores, robbery opportunities and other services; <em>Collectibles</em> shows loot), or tick categories one by one.</li>
   <li><b>Search anything.</b> Type “gun”, “gas”, a card set or a place like “La Perle”. <em>Highlight</em> rings every match; tap a result to fly there.</li>
   <li><b>Tell it where you are.</b> Right-click (or long-press on a phone) the map where you are, or press <em>I'm here</em> on a place. <em>Near me</em> then lists the closest things with distance and direction.</li>
   <li><b>Tap a pin</b> to mark it collected, add it to a route, or keep a note. Numbers on circles are groups: tap to zoom in.</li>
@@ -656,8 +659,8 @@ map.on('mousemove',e=>{if(dev){const[x,y]=toPx(e.lngLat);$('cur').textContent=`C
 
 const panel=open=>{document.body.classList.toggle('closed',!open);$('panelBtn').setAttribute('aria-expanded',open)};
 $('helpBtn').onclick=()=>$('guide').showModal();
-$('guide').addEventListener('close',()=>{S.guided=1;save()});
-$('panelBtn').onclick=()=>panel(document.body.classList.contains('closed'));$('grab').onclick=()=>panel(false);
+$('guide').addEventListener('close',()=>{S.guided=1;save();panel(true);tab('layers')});
+$('panelBtn').onclick=()=>panel(document.body.classList.contains('closed'));$('openPanel').onclick=()=>{panel(true);tab('layers')};$('grab').onclick=()=>panel(false);
 if(innerWidth<=760)panel(false);else $('panelBtn').setAttribute('aria-expanded',true);
 addEventListener('keydown',e=>{
  if(e.target.closest('input,textarea,select')){if(e.key==='Escape')e.target.blur();return}
