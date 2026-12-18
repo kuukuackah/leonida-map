@@ -1,6 +1,6 @@
 # Leonida map kit
 
-An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and JavaScript with MapLibre GL from a CDN (GPU-drawn map, pins, clusters and 3D tilt). There is no build step and no backend.
+An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and JavaScript with MapLibre GL and the PMTiles reader from a CDN (GPU-drawn map, pins, clusters and 3D tilt). There is no build step and no backend.
 
 ## What's in here
 
@@ -84,6 +84,12 @@ node scripts/validate-data.mjs
 ```
 
 Imported ids start with `d-ofm-` and are built from their ids, so players' progress survives a refresh.
+
+## Base maps
+
+**Day** and **Night** are GTAVIMap's map tiles by jeanropke, loaded from its CDN as PMTiles. Its About page allows reusing its data and publishes the tile URLs (`data/tile-versions.json`, "use the version listed under latest"); the app reads that list so it follows new versions. The map imagery is Rockstar Games'. The game world maps onto Web Mercator tile (127,127) at zoom 8 (game x −15872…8704, y 13312…−11264), which is how our markers are placed on it.
+
+**Print** is our own tiles of the official map (`tiles/`), redrawn on the fly into the same tile grid; it also works if GTAVIMap's CDN is down.
 
 ## Data from GTAVIMap
 

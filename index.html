@@ -172,7 +172,8 @@ main{position:relative}
     <div class="keys"><kbd>/</kbd><span>Search</span><kbd>N</kbd><span>Fly to nearest uncollected</span><kbd>H</kbd><span>Hide collected</span><kbd>P</kbd><span>Place a marker</span><kbd>D</kbd><span>Logger</span><kbd>3</kbd><span>Switch 2D / 3D</span><kbd>Esc</kbd><span>Cancel / close</span></div>
   </section>
 </aside>
-<div id="stage"><div id="map" aria-label="Map of Leonida"></div><button id="openPanel" aria-controls="side">☰ Layers &amp; search</button></div>
+<div id="stage"><div id="map" aria-label="Map of Leonida"></div><button id="openPanel" aria-controls="side">☰ Layers &amp; search</button>
+<div id="basesw" role="group" aria-label="Base map"><button data-b="day">Day</button><button data-b="night">Night</button><button data-b="print">Print</button></div></div>
 </main>
 
 <style>
@@ -200,6 +201,8 @@ main{position:relative}
 #openPanel{display:none;position:absolute;z-index:5;top:12px;left:12px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;border-radius:22px;padding:8px 16px;min-height:44px;box-shadow:0 6px 18px #0008}
 body.closed #openPanel{display:block}
 @media(max-width:1099px){body:not(.closed) #openPanel{display:none}}
+#basesw{position:absolute;z-index:5;top:12px;right:12px;display:flex;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:3px;box-shadow:0 6px 18px #0008}
+#basesw button{border:0;border-radius:18px;min-height:34px;padding:4px 12px;font-size:13px;background:none;color:var(--mut)}#basesw button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
 .setsBtn{width:100%;text-align:left;border:0;background:none;color:var(--mut);font-size:13px;min-height:34px;padding:4px 2px 4px 34px}.setsBtn small{color:var(--mut);opacity:.75;margin-left:4px}.setsBtn:hover{color:var(--ink)}
 .sets{margin:0 0 8px 30px;padding-left:10px;border-left:2px solid var(--line)}.sets .row button{min-height:32px;font-size:13px;padding:4px 8px}
 .set{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.set label{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:6px 0;cursor:pointer;font-size:14px}
@@ -242,6 +245,7 @@ body.closed #openPanel{display:block}
 </form></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" integrity="sha384-pbKNZbDshUsLnZMIVsn/t+j3xEY9PGfuX5Z22l5rcy/obXz3EwaMx1F5d9sRsJMn" crossorigin="anonymous"></script>
 <script>
 {
 const MW=5869,MH=8192,Z=4,PPM=656.5,KEY='leomap.v2',$=i=>document.getElementById(i);
@@ -382,21 +386,44 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clear
 const copy=(t,box)=>{if(box)$(box).value=t;navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Copy blocked here. Select the text and copy it'))};
 
 // ---- Map: MapLibre GL draws tiles and pins on the GPU, so zooming and panning stay smooth.
-// Our tiles are a 512 px pyramid (z0-5, z4 = our coordinate space). The map sits in one zoom-2 tile of the Web Mercator world (offset tile 1,1), so
-// there is room around it: MapLibre zoom = our zoom + ZO, and a tiny tile protocol maps requests back to our files.
-const ZO=2,W4=512*2**Z*2**ZO,OFF=.25;
-const lnglat=(x,y)=>new maplibregl.MercatorCoordinate(OFF+x/W4,OFF+y/W4).toLngLat().toArray();
-const toPx=l=>{const m=maplibregl.MercatorCoordinate.fromLngLat(l);return[Math.round((m.x-OFF)*W4),Math.round((m.y-OFF)*W4)]};
+// Base maps: GTAVIMap's Day and Night maps by jeanropke (PMTiles, 256 px JPEG tiles, zoom 8-16). Its About page allows
+// reusing its data and publishes these tile URLs for reuse. The game world sits in Web Mercator tile (127,127) at zoom 8:
+// game x -15872..8704 and y 13312..-11264 span that tile (its published calibration). "Print" keeps our own official map.
+// Our marker coordinates stay in our zoom-4 pixels (5869 x 8192): px <-> Open GTA 6 Map units (shield fit) <-> game <-> mercator.
+const ZO=9.3; // MapLibre zoom = our zoom + ZO
+const FX=[13.100971873976107,0.00957639965879764,-2308.27605158792],FY=[0.02340792082139842,13.072834509999453,-2296.662462241802];
+const DET=FX[0]*FY[1]-FX[1]*FY[0];
+const pxToMerc=(x,y)=>{const dx=x-FX[2],dy=y-FY[2],u=(FY[1]*dx-FX[1]*dy)/DET,v=(-FY[0]*dx+FX[0]*dy)/DET;return[(127+(u-16)/768)/256,(127+(v-96)/768)/256]};
+const mercToPx=(mx,my)=>{const u=16+768*(mx*256-127),v=96+768*(my*256-127);return[FX[0]*u+FX[1]*v+FX[2],FY[0]*u+FY[1]*v+FY[2]]};
+const lnglat=(x,y)=>new maplibregl.MercatorCoordinate(...pxToMerc(x,y)).toLngLat().toArray();
+const toPx=l=>{const m=maplibregl.MercatorCoordinate.fromLngLat(l);return mercToPx(m.x,m.y).map(Math.round)};
 const NW=lnglat(0,0),SE=lnglat(MW,MH),PAD=lnglat(-MW*.3,-MH*.15),PAD2=lnglat(MW*1.3,MH*1.15);
 const BASE=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
-maplibregl.addProtocol('leo',async(p,ac)=>{const[z,x,y]=p.url.slice(6).split('/').map(Number),zo=z-ZO,o=2**zo;
- const r=await fetch(`${BASE}tiles/${zo}/${x-o}/${y-o}.jpg?v=2`,{signal:ac.signal});if(!r.ok)throw new Error('tile '+r.status);return{data:await r.arrayBuffer()}});
+const PM='https://map-tiles.b-cdn.net/assets/gtavi/',BASES={day:{n:'Day',bg:'#549cb4',url:PM+'day_v4.pmtiles'},night:{n:'Night',bg:'#272962',url:PM+'night_v4.pmtiles'},print:{n:'Print',bg:'#00b0da'}};
+const pmp=new pmtiles.Protocol();maplibregl.addProtocol('pmtiles',pmp.tile);
+// "Print": our own tiles of the official map, redrawn into the base map's tile grid (axis-aligned rescale)
+const SEA_TILE=(async()=>{const c=new OffscreenCanvas(256,256),x=c.getContext('2d');x.fillStyle=BASES.print.bg;x.fillRect(0,0,256,256);return(await c.convertToBlob({type:'image/jpeg',quality:.9})).arrayBuffer()})();
+maplibregl.addProtocol('leo',async(p,ac)=>{const[z,x,y]=p.url.slice(6).split('/').map(Number),n=2**z;
+ const[x0,y0]=mercToPx(x/n,y/n),[x1,y1]=mercToPx((x+1)/n,(y+1)/n);if(x1<0||y1<0||x0>MW||y0>MH)return{data:await SEA_TILE};
+ const lz=Math.max(0,Math.min(5,Math.round(5-Math.log2((x1-x0)*2/256)))),k=2**(lz-4),sx=256/((x1-x0)*k),sy=256/((y1-y0)*k);
+ const c=new OffscreenCanvas(256,256),g=c.getContext('2d');g.fillStyle=BASES.print.bg;g.fillRect(0,0,256,256);
+ const jobs=[];for(let tx=Math.floor(x0*k/512);tx<=Math.floor(x1*k/512);tx++)for(let ty=Math.floor(y0*k/512);ty<=Math.floor(y1*k/512);ty++){if(tx<0||ty<0)continue;
+  jobs.push(fetch(`${BASE}tiles/${lz}/${tx}/${ty}.jpg?v=2`,{signal:ac.signal}).then(r=>r.ok?r.blob():null).then(b=>b&&createImageBitmap(b)).then(im=>{if(im)g.drawImage(im,(tx*512-x0*k)*sx,(ty*512-y0*k)*sy,512*sx,512*sy)}).catch(()=>{}))}
+ await Promise.all(jobs);return{data:await(await c.convertToBlob({type:'image/jpeg',quality:.88})).arrayBuffer()}});
+const base0=BASES[S.base]?S.base:'day';
 const map=new maplibregl.Map({container:'map',attributionControl:false,renderWorldCopies:false,minZoom:ZO-1,maxZoom:ZO+7,maxPitch:70,
  bounds:[[NW[0],SE[1]],[SE[0],NW[1]]],fitBoundsOptions:{padding:16},maxBounds:[[PAD[0],PAD2[1]],[PAD2[0],PAD[1]]],dragRotate:true,touchPitch:true,
- style:{version:8,sources:{tiles:{type:'raster',tiles:['leo://{z}/{x}/{y}'],tileSize:512,minzoom:ZO,maxzoom:ZO+5,bounds:[NW[0],SE[1],SE[0],NW[1]]}},
-  layers:[{id:'sea',type:'background',paint:{'background-color':'#00b0da'}},{id:'tiles',type:'raster',source:'tiles',paint:{'raster-fade-duration':150}}]}});
+ style:{version:8,sources:{day:{type:'raster',url:'pmtiles://'+BASES.day.url,tileSize:256},night:{type:'raster',url:'pmtiles://'+BASES.night.url,tileSize:256},
+   print:{type:'raster',tiles:['leo://{z}/{x}/{y}'],tileSize:256,minzoom:8,maxzoom:16,bounds:[NW[0],SE[1],SE[0],NW[1]]}},
+  layers:[{id:'sea',type:'background',paint:{'background-color':BASES[base0].bg}},
+   ...Object.keys(BASES).map(b=>({id:'base-'+b,type:'raster',source:b,layout:{visibility:b===base0?'visible':'none'},paint:{'raster-fade-duration':150}}))]}});
+// Follow GTAVIMap's latest tile version (it may remove old files)
+fetch('https://jeanropke.github.io/GTAVIMap/data/tile-versions.json').then(r=>r.json()).then(j=>{const v=j.versions?.[j.latest];if(!v)return;
+ const up=()=>['day','night'].forEach(b=>{if(v[b]&&v[b]!==BASES[b].url){BASES[b].url=v[b];map.getSource(b)?.setUrl('pmtiles://'+v[b])}});map.loaded()?up():map.once('load',up)}).catch(()=>{});
+function setBase(b){if(!BASES[b])return;S.base=b;save();Object.keys(BASES).forEach(k=>map.setLayoutProperty('base-'+k,'visibility',k===b?'visible':'none'));map.setPaintProperty('sea','background-color',BASES[b].bg);
+ document.querySelectorAll('#basesw button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.b===b))}
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
-map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Map: Rockstar Games · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted'}),'bottom-left');
+map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Map imagery: Rockstar Games · Day/Night base map: <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted'}),'bottom-left');
 
 // Pin images, drawn once per category (normal and collected). Loot and activities are teardrop map pins whose tip marks
 // the spot; places are small round dots. Collected pins turn grey with a green check.
@@ -659,6 +686,7 @@ map.on('mousemove',e=>{if(dev){const[x,y]=toPx(e.lngLat);$('cur').textContent=`C
 
 const panel=open=>{document.body.classList.toggle('closed',!open);$('panelBtn').setAttribute('aria-expanded',open)};
 $('helpBtn').onclick=()=>$('guide').showModal();
+$('basesw').onclick=e=>{const b=e.target.closest('[data-b]');if(b)setBase(b.dataset.b)};document.querySelectorAll('#basesw button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.b===base0));
 $('guide').addEventListener('close',()=>{S.guided=1;save();panel(true);tab('layers')});
 $('panelBtn').onclick=()=>panel(document.body.classList.contains('closed'));$('openPanel').onclick=()=>{panel(true);tab('layers')};$('grab').onclick=()=>panel(false);
 if(innerWidth<=760)panel(false);else $('panelBtn').setAttribute('aria-expanded',true);
