@@ -119,6 +119,7 @@ main{position:relative}
   <section class="pane on" data-pane="layers">
     <input type="search" id="q" placeholder="Search places and markers  ( / )" aria-label="Search">
     <div class="res" id="res"></div>
+    <div id="near"></div>
     <label class="sw"><input type="checkbox" id="hide"> Hide collected <kbd>H</kbd></label>
     <div class="row"><button data-act="nearest">Nearest uncollected <kbd>N</kbd></button></div>
     <div class="row"><button data-act="all">Show all</button><button data-act="none">Hide all</button></div>
@@ -174,7 +175,7 @@ main{position:relative}
 
 <style>
 .blip{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff59,#fff0 60%),var(--c);border:2.5px solid #fff;box-shadow:0 0 0 1px #0b0f1399,0 3px 8px #0007;display:grid;place-items:center;transition:transform .15s ease}
-.blip svg{width:60%;height:60%;fill:var(--ic,#fff);filter:drop-shadow(0 1px 1px #0005)}
+.blip svg{width:64%;height:64%;filter:drop-shadow(0 1px 1px #0005)}
 .blip span{font-size:17px;line-height:1;filter:drop-shadow(0 1px 1px #0006)}
 .blip.done{opacity:.5;filter:grayscale(.85)}
 .blip.pl{width:22px;height:22px;border-width:2px}
@@ -183,6 +184,12 @@ main{position:relative}
 .maplibregl-popup.tip .maplibregl-popup-tip{display:none}
 .tip b{display:block;font-weight:600}.tip small{color:var(--mut);display:flex;align-items:center;gap:6px}.tip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
 .tip ul{list-style:none;margin:4px 0 0;padding:0}.tip li{display:flex;align-items:center;gap:6px;color:var(--mut)}.tip li em{font-style:normal;color:var(--ink);margin-left:auto;padding-left:12px}
+#near{margin:10px 0 4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#ffffff06}
+#near h2{margin:0 0 6px;font:600 16px/1.1 Oswald,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px}#near h2 small{font:400 12px Inter,sans-serif;color:var(--mut)}
+#near .nb{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin:3px 0;padding:6px 8px;min-height:44px}
+#near .nb .blip{width:24px;height:24px;border-width:1.5px}#near .nb span{line-height:1.2;font-size:14px}#near .nb small{display:block;color:var(--mut);font-size:12px}
+#near .nb em{font-style:normal;font-size:12px;color:var(--ink);white-space:nowrap;display:flex;align-items:center;gap:4px}#near .nb em i{display:inline-block;font-style:normal;color:#4cc9f0;font-size:14px}
+#near .row button{min-height:34px;font-size:13px}.picking #map .maplibregl-canvas-container{cursor:crosshair}
 .setsBtn{width:100%;text-align:left;border:0;background:none;color:var(--mut);font-size:13px;min-height:34px;padding:4px 2px 4px 34px}.setsBtn small{color:var(--mut);opacity:.75;margin-left:4px}.setsBtn:hover{color:var(--ink)}
 .sets{margin:0 0 8px 30px;padding-left:10px;border-left:2px solid var(--line)}.sets .row button{min-height:32px;font-size:13px;padding:4px 8px}
 .set{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.set label{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:6px 0;cursor:pointer;font-size:14px}
@@ -220,20 +227,8 @@ const MW=5869,MH=8192,Z=4,PPM=656.5,KEY='leomap.v2',$=i=>document.getElementById
 // GitHub repository that receives location suggestions (owner/name)
 const REPO='kuukuackah/leonida-map';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const I={
- place:'<path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/>',
- card:'<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z"/>',
- under:'<path d="M12 3a2.5 2.5 0 0 1 1 4.8V10h3v2h-3v6.9a6 6 0 0 0 4.6-3.9H16l3-3 3 3h-2.2A8.5 8.5 0 0 1 3.2 15H1l3-3 3 3H6.4A6 6 0 0 0 11 18.9V12H8v-2h3V7.8A2.5 2.5 0 0 1 12 3z"/>',
- waink:'<path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>',
- stunt:'<path d="M2 19h20V7z"/>',
- meteor:'<path d="M3 3l9 6-1.5 1L3 3zm4 1l7 4.5-1 1.2zM14.5 9.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/>',
- coin:'<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm-1 2h2v8h-2z"/>',
- book:'<path d="M4 4h6a2 2 0 0 1 2 2 2 2 0 0 1 2-2h6v15h-6a2 2 0 0 0-2 2 2 2 0 0 0-2-2H4z"/>',
- animal:'<path d="M12 12c-3.5 0-6 3.5-6 5.5S8 20.5 12 20.5s6-1 6-3-2.5-5.5-6-5.5z"/><circle cx="5.5" cy="9.5" r="2.2"/><circle cx="9.5" cy="5.5" r="2.2"/><circle cx="14.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="9.5" r="2.2"/>',
- safe:'<path d="M3 11.5L12 4l9 7.5V21h-6v-6H9v6H3z"/>',
- store:'<path d="M5 8h14l-1.2 13H6.2zM9 8a3 3 0 0 1 6 0h-1.8a1.2 1.2 0 0 0-2.4 0z"/>',
- mine:'<path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>'
-};
+// Category symbols: Lucide icons (ISC licence, see licenses/lucide-ISC.txt); gun, basketball and parachute drawn for this map
+const ICON={"card":"<path d=\"M12 18v4\"/><path d=\"M2 14.499a5.5 5.5 0 0 0 9.591 3.675.6.6 0 0 1 .818.001A5.5 5.5 0 0 0 22 14.5c0-2.29-1.5-4-3-5.5l-5.492-5.312a2 2 0 0 0-3-.02L5 8.999c-1.5 1.5-3 3.2-3 5.5\"/>","under":"<path d=\"M14 11a2 2 0 1 1-4 0 4 4 0 0 1 8 0 6 6 0 0 1-12 0 8 8 0 0 1 16 0 10 10 0 1 1-20 0 11.93 11.93 0 0 1 2.42-7.22 2 2 0 1 1 3.16 2.44\"/>","waink":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","meteor":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>","coin":"<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/>","book":"<path d=\"M12 5v16\"/><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"/>","animal":"<circle cx=\"11\" cy=\"4\" r=\"2\"/><circle cx=\"18\" cy=\"8\" r=\"2\"/><circle cx=\"20\" cy=\"16\" r=\"2\"/><path d=\"M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z\"/>","flamingo":"<path d=\"M16 7h.01\"/><path d=\"M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20\"/><path d=\"m20 7 2 .5-2 .5\"/><path d=\"M10 18v3\"/><path d=\"M14 17.75V21\"/><path d=\"M7 18a6 6 0 0 0 3.84-10.61\"/>","scoop":"<path d=\"M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z\"/><path d=\"M10 21.9V14L2.1 9.1\"/><path d=\"m10 14 11.9-6.9\"/><path d=\"M14 19.8v-8.1\"/><path d=\"M18 17.5V9.4\"/>","loot":"<path d=\"M12 22v-9\"/><path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.66 1.66 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/><path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/><path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.64 1.64 0 0 0 1.63 0z\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><polyline points=\"3.29 7 12 12 20.71 7\"/><path d=\"m7.5 4.27 9 5.15\"/>","watch":"<path d=\"M12 10v2.2l1.6 1\"/><path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\"/><path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/>","clothing":"<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23\"/>","treasure":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/><path d=\"M5 21h14\"/>","bottle":"<path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>","bookswap":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","mural":"<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>","streetart":"<path d=\"m12 19 8-3\"/><path d=\"M14 6h-2\"/><path d=\"M18 8.172V5a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.172\"/><path d=\"m20 11-8 3\"/><path d=\"M20 20a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3z\"/><path d=\"M4 10h.01\"/><path d=\"M4 2h.01\"/><path d=\"M4 6h.01\"/><path d=\"M8 4h.01\"/><path d=\"M8 8h.01\"/>","vehicle":"<path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\"/><path d=\"M7 14h.01\"/><path d=\"M17 14h.01\"/><rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\"/><path d=\"M5 18v2\"/><path d=\"M19 18v2\"/>","playlist":"<path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/><circle cx=\"6\" cy=\"19\" r=\"3\"/>","relic":"<path d=\"M10 2v5.632c0 .424-.272.795-.653.982A6 6 0 0 0 6 14c.006 4 3 7 5 8\"/><path d=\"M10 5H8a2 2 0 0 0 0 4h.68\"/><path d=\"M14 2v5.632c0 .424.272.795.652.982A6 6 0 0 1 18 14c0 4-3 7-5 8\"/><path d=\"M14 5h2a2 2 0 0 1 0 4h-.68\"/><path d=\"M18 22H6\"/><path d=\"M9 2h6\"/>","payphone":"<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/>","wyman":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","stunt":"<path d=\"M16 7h6v6\"/><path d=\"m22 7-8.5 8.5-5-5L2 17\"/>","event":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>","hunting":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\"/><line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\"/>","fishing":"<path d=\"M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6\"/><path d=\"M18 12v.5\"/><path d=\"M16 17.93a9.77 9.77 0 0 1 0-11.86\"/><path d=\"M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33\"/><path d=\"M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4\"/><path d=\"m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98\"/>","race":"<path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528\"/>","drone":"<path d=\"M10 10 7 7\"/><path d=\"m10 14-3 3\"/><path d=\"m14 10 3-3\"/><path d=\"m14 14 3 3\"/><path d=\"M14.205 4.139a4 4 0 1 1 5.439 5.863\"/><path d=\"M19.637 14a4 4 0 1 1-5.432 5.868\"/><path d=\"M4.367 10a4 4 0 1 1 5.438-5.862\"/><path d=\"M9.795 19.862a4 4 0 1 1-5.429-5.873\"/><rect x=\"10\" y=\"8\" width=\"4\" height=\"8\" rx=\"1\"/>","range":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","arcade":"<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\"/><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\"/><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\"/><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\"/><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5\"/>","bridge":"<path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\"/>","knife":"<path d=\"m11 19-6-6\"/><path d=\"m5 21-2-2\"/><path d=\"m8 16-4 4\"/><path d=\"M9.5 17.5 20.414 6.586A2 2 0 0 0 21 5.172V3h-2.172a2 2 0 0 0-1.414.586L6.5 14.5\"/>","meditation":"<path d=\"M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><path d=\"M12 10v12\"/><path d=\"M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5\"/><path d=\"M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5\"/>","challenge":"<path d=\"M11 17v4\"/><path d=\"M14 3v8a2 2 0 0 0 2 2h5.865\"/><path d=\"M17 17v4\"/><path d=\"M18 17a4 4 0 0 0 4-4 8 6 0 0 0-8-6 6 5 0 0 0-6 5v3a2 2 0 0 0 2 2z\"/><path d=\"M2 10v5\"/><path d=\"M6 3h16\"/><path d=\"M7 21h14\"/><path d=\"M8 13H2\"/>","effigy":"<path d=\"M15 10v1\"/><path d=\"M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z\"/><path d=\"M9 10v1\"/>","gang":"<path d=\"m12.5 17-.5-1-.5 1z\"/><path d=\"M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"12\" r=\"1\"/>","bank":"<path d=\"M10 18v-7\"/><path d=\"M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/>","smash":"<path d=\"M10.5 3 8 9l4 13 4-13-2.5-6\"/><path d=\"M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z\"/><path d=\"M2 9h20\"/>","stickup":"<path d=\"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5\"/><path d=\"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244\"/><path d=\"M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05\"/>","safebox":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/><path d=\"m7.9 7.9 2.7 2.7\"/><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/><path d=\"m13.4 10.6 2.7-2.7\"/><circle cx=\"7.5\" cy=\"16.5\" r=\".5\" fill=\"currentColor\"/><path d=\"m7.9 16.1 2.7-2.7\"/><circle cx=\"16.5\" cy=\"16.5\" r=\".5\" fill=\"currentColor\"/><path d=\"m13.4 13.4 2.7 2.7\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","towatm":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>","fence":"<path d=\"M11 7 6 2\"/><path d=\"M18.992 12H2.041\"/><path d=\"M21.145 18.38A3.34 3.34 0 0 1 20 16.5a3.3 3.3 0 0 1-1.145 1.88c-.575.46-.855 1.02-.855 1.595A2 2 0 0 0 20 22a2 2 0 0 0 2-2.025c0-.58-.285-1.13-.855-1.595\"/><path d=\"m8.5 4.5 2.148-2.148a1.205 1.205 0 0 1 1.704 0l7.296 7.296a1.205 1.205 0 0 1 0 1.704l-7.592 7.592a3.615 3.615 0 0 1-5.112 0l-3.888-3.888a3.615 3.615 0 0 1 0-5.112L5.67 7.33\"/>","kittylab":"<path d=\"M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2\"/><path d=\"M6.453 15h11.094\"/><path d=\"M8.5 2h7\"/>","payday":"<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>","contact":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/><path d=\"m21 3 1 11h-2\"/><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/><path d=\"M3 4h8\"/>","easteregg":"<path d=\"M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12\"/>","misc":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","spawn":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","place":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\"/>","safe":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","store":"<path d=\"M16 10a4 4 0 0 1-8 0\"/><path d=\"M3.103 6.034h17.794\"/><path d=\"M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z\"/>","gas":"<path d=\"M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5\"/><path d=\"M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16\"/><path d=\"M2 21h13\"/><path d=\"M3 9h11\"/>","ev":"<path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"/><path d=\"m2 22 3-3\"/><path d=\"M7.5 13.5 10 11\"/><path d=\"M10.5 16.5 13 14\"/><path d=\"m18 3-4 4h6l-4 4\"/>","atm":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/><path d=\"M6 14h2\"/>","door":"<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>","food":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>","hotel":"<path d=\"M2 4v16\"/><path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/><path d=\"M2 17h20\"/><path d=\"M6 8v9\"/>","transport":"<path d=\"M8 6v6\"/><path d=\"M15 6v6\"/><path d=\"M2 12h19.6\"/><path d=\"M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/><path d=\"M9 18h5\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","civic":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","leisure":"<circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M12 2v4\"/><path d=\"m6.8 15-3.5 2\"/><path d=\"m20.7 7-3.5 2\"/><path d=\"M6.8 9 3.3 7\"/><path d=\"m20.7 17-3.5-2\"/><path d=\"m9 22 3-8 3 8\"/><path d=\"M8 22h8\"/><path d=\"M18 18.7a9 9 0 1 0-12 0\"/>","nature":"<path d=\"M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4\"/><path d=\"M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3\"/><path d=\"M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35\"/><path d=\"M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14\"/>","building":"<path d=\"M10 12h4\"/><path d=\"M10 8h4\"/><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\"/><path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\"/>","mine":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","weapon":"<path d=\"M3 7.5h16l1.5 1.5v3H14l-1 2.5h-2.5L9 19.5H5.5l1.5-6H3z\"/><path d=\"M10.5 12v2.5\"/><path d=\"M17 7.5V6\"/>","hoop":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18\"/><path d=\"M12 3v18\"/><path d=\"M5.7 5.7a9 9 0 0 1 0 12.6\"/><path d=\"M18.3 5.7a9 9 0 0 0 0 12.6\"/>","basejump":"<path d=\"M3 11a9 7 0 0 1 18 0z\"/><path d=\"M3 11l9 8 9-8\"/><path d=\"M9 11l3 8 3-8\"/><circle cx=\"12\" cy=\"20\" r=\"1\"/>"};
 // Collection types and in-game totals as reported by guide sites (Nov–Dec 2026).
 // g = sidebar group, e = emoji icon (categories without an SVG icon), off = hidden until switched on
 const cats=[
@@ -281,7 +276,7 @@ const cats=[
  {k:'stickup',n:'Stores to stick up',one:'Store to stick up',c:'#8ecae6',e:'🏪',col:1,off:1,g:'Crime'},
  {k:'safebox',n:'Safes',one:'Safe',c:'#c9a227',e:'🔐',col:1,off:1,g:'Crime'},
  {k:'towatm',n:'Towable ATMs',one:'Towable ATM',c:'#2ec4b6',e:'🏧',col:1,off:1,g:'Crime'},
- {k:'weapon',n:'Weapon pickups',one:'Weapon pickup',c:'#8d99ae',e:'🧨',col:1,off:1,g:'Crime'},
+ {k:'weapon',n:'Weapon pickups',one:'Weapon pickup',c:'#e85d04',e:'🧨',col:1,off:1,g:'Crime'},
  {k:'fence',n:'Fences and Pay \'n\' Spray',one:'Fence',c:'#9a8c98',e:'🔧',col:1,off:1,g:'Crime'},
  {k:'kittylab',n:'Kitty Litter labs',one:'Kitty Litter lab',c:'#c86bfa',e:'🐱',col:1,off:1,g:'Crime'},
  {k:'payday',n:'Payday loans',one:'Payday loan',c:'#bc6c25',e:'💵',col:1,off:1,g:'Crime'},
@@ -292,6 +287,8 @@ const cats=[
  {k:'place',n:'Places',one:'Place',c:'#ffffff',ic:'#12171d',g:'Places'},
  {k:'safe',n:'Safehouses',one:'Safehouse',c:'#3d7dff',g:'Places'},
  {k:'store',n:'Shops and services',one:'Shop',c:'#6f8a99',off:1,g:'Places'},
+ {k:'gas',n:'Filling stations',one:'Filling station',c:'#f25c54',e:'⛽',off:1,g:'Places'},
+ {k:'ev',n:'EV chargers',one:'EV charger',c:'#43aa8b',e:'🔌',off:1,g:'Places'},
  {k:'atm',n:'ATMs',one:'ATM',c:'#2ec4b6',e:'💳',off:1,g:'Places'},
  {k:'door',n:'Keypad doors',one:'Keypad door',c:'#f4a261',e:'🔢',off:1,g:'Places'},
  {k:'food',n:'Food, bars and clubs',one:'Food or bar',c:'#ff9f1c',e:'🍔',off:1,g:'Places'},
@@ -305,7 +302,8 @@ const cats=[
 ];
 const cat=k=>cats.find(c=>c.k===k)||cats[cats.length-1];
 const ink=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>170?'#12171d':'#fff'};
-const blip=(k,done)=>{const c=cat(k);return `<div class="blip${done?' done':''}${k==='place'?' pl':''}${c.e&&!I[k]?' em':''}" style="--c:${c.c};--ic:${c.ic||ink(c.c)}">${c.e&&!I[k]?`<span>${c.e}</span>`:`<svg viewBox="0 0 24 24">${I[k]||I.mine}</svg>`}</div>`};
+const sym=(k,col)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="color:${col}">${ICON[k]||ICON.misc}</svg>`;
+const blip=(k,done)=>{const c=cat(k);return `<div class="blip${done?' done':''}${k==='place'?' pl':''}" style="--c:${c.c}">${sym(k,c.ic||ink(c.c))}</div>`};
 // Credit for imported data, by id prefix
 const SRC=[[/^d-ofm-/,'https://github.com/fbritoferreira/gta6','Open GTA 6 Map','CC BY 4.0 · position converted'],[/^d-jr-/,'https://jeanropke.github.io/GTAVIMap/','GTAVIMap by jeanropke','position converted']];
 const src=id=>SRC.find(r=>r[0].test(id));
@@ -344,6 +342,11 @@ const words=q=>q.toLowerCase().split(/\s+/).filter(Boolean);
 const rx=w=>w.map(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));
 const matches=q=>{const r=rx(words(q));return r.length?all().filter(m=>{const h=hay(m);return r.every(x=>x.test(h))}):[]};
 const near=(x,y)=>M.reduce((a,p)=>Math.hypot(x-p.x,y-p.y)<Math.hypot(x-a.x,y-a.y)?p:a).t;
+// "Near me": your spot on the map (S.me) and distance/direction to things around it
+const dist=(a,b)=>{const mi=Math.hypot(a.x-b.x,a.y-b.y)/PPM;return mi<.19?Math.round(mi*5280/10)*10+' ft':mi.toFixed(mi<10?1:0)+' mi'};
+const dir=(a,b)=>['N','NE','E','SE','S','SW','W','NW'][Math.round((Math.atan2(b.x-a.x,a.y-b.y)*180/Math.PI+360)%360/45)%8];
+const arrow=(a,b)=>`<i style="transform:rotate(${Math.atan2(b.x-a.x,a.y-b.y)*180/Math.PI}deg)">↑</i>`;
+let picking=false;
 let placing=false,dev=false,resetArm=false;
 
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1800)};
@@ -369,12 +372,10 @@ map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution
 // Pin images, drawn once per category (normal and collected). Loot and activities are teardrop map pins whose tip marks
 // the spot; places are small round dots. Collected pins turn grey with a green check.
 const shade=(h,f)=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(f<0?v*(1+f):v+(255-v)*f));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')};
-const glyph=(k,cx,cy,s)=>{const c=cat(k),em=c.e&&!I[k];return em
-  ?`<text x="${cx}" y="${cy+1}" font-size="${s}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${c.e}</text>`
-  :`<svg x="${cx-s*.55}" y="${cy-s*.55}" width="${s*1.1}" height="${s*1.1}" viewBox="0 0 24 24" fill="${c.ic||ink(c.c)}">${I[k]||I.mine}</svg>`};
+const glyph=(k,cx,cy,s)=>{const c=cat(k),col=c.ic||ink(c.c);return `<svg x="${cx-s/2}" y="${cy-s/2}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${col}">${ICON[k]||ICON.misc}</svg>`};
 const pinSVG=(k,done)=>{const c=cat(k),col=c.c,id=k+(done?1:0);
  if(k==='place'){const b=32,r=9.5;return `<svg xmlns="http://www.w3.org/2000/svg" width="${b*2}" height="${b*2}" viewBox="0 0 ${b} ${b}"><defs><filter id="s${id}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.3" flood-opacity=".55"/></filter></defs>
-  <g filter="url(#s${id})"><circle cx="16" cy="16" r="${r}" fill="#fff" stroke="#12171d" stroke-width="1.6"/></g>${glyph(k,16,16,10)}</svg>`}
+  <g filter="url(#s${id})"><circle cx="16" cy="16" r="${r}" fill="#fff" stroke="#12171d" stroke-width="1.6"/></g>${glyph(k,16,16,11)}</svg>`}
  const W=40,Hh=52,cx=W/2,cy=17,r=13.5,tip=46;
  const body=`M${cx} ${tip} C${cx-3} ${cy+r*1.02} ${cx-r} ${cy+r*.62} ${cx-r} ${cy} A${r} ${r} 0 1 1 ${cx+r} ${cy} C${cx+r} ${cy+r*.62} ${cx+3} ${cy+r*1.02} ${cx} ${tip}Z`;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${Hh*2}" viewBox="0 0 ${W} ${Hh}"><defs>
@@ -384,7 +385,7 @@ const pinSVG=(k,done)=>{const c=cat(k),col=c.c,id=k+(done?1:0);
   ${done?`<filter id="d${id}"><feColorMatrix type="saturate" values=".1"/></filter>`:''}</defs>
   <ellipse cx="${cx}" cy="${tip+1.5}" rx="6" ry="2.2" fill="#000" opacity=".35"/>
   <g ${done?`filter="url(#d${id})" opacity=".62"`:''}><g filter="url(#s${id})"><path d="${body}" fill="url(#g${id})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></g>
-  <circle cx="${cx}" cy="${cy}" r="${r-3.2}" fill="#0b0f13" fill-opacity=".22"/><circle cx="${cx}" cy="${cy-1}" r="${r-1.5}" fill="url(#h${id})"/>${glyph(k,cx,cy,c.e&&!I[k]?14:13)}</g>
+  <circle cx="${cx}" cy="${cy}" r="${r-3.2}" fill="#0b0f13" fill-opacity=".22"/><circle cx="${cx}" cy="${cy-1}" r="${r-1.5}" fill="url(#h${id})"/>${glyph(k,cx,cy,17)}</g>
   ${done?`<g transform="translate(${cx+9} 5)"><circle r="6.5" fill="#22c55e" stroke="#fff" stroke-width="1.8"/><path d="M-3 0 l2.1 2.2 L3.2-2.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`:''}</svg>`};
 const loadImg=(id,svg)=>new Promise(res=>{const im=new Image();im.onload=()=>{if(!map.hasImage(id))map.addImage(id,im,{pixelRatio:2});res()};im.onerror=res;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 // Cluster bubbles and route numbers are drawn on demand, when the map first asks for them
@@ -407,10 +408,11 @@ const pt=(m,props)=>({type:'Feature',geometry:{type:'Point',coordinates:LL(m)},p
 map.on('load',async()=>{
  await Promise.all(cats.flatMap(c=>[0,1].map(d=>loadImg(`pin:${c.k}:${d}`,pinSVG(c.k,!!d)))));
  map.addSource('places',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
- map.addSource('pts',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:ZO+3,clusterRadius:55,
+ map.addSource('pts',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:ZO+2,clusterRadius:42,
   clusterProperties:Object.fromEntries(KEYS.map(k=>[k,['+',['case',['==',['get','k'],k],1,0]]]))});
  map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  map.addSource('hl',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ map.addSource('me',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  map.addLayer({id:'place',type:'symbol',source:'places',layout:{'icon-image':'pin:place:0','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],ZO,.42,ZO+1.6,.55,ZO+2.2,1]}});
  map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round'},paint:{'line-color':'#ff4f7b','line-width':4,'line-dasharray':[1.5,1.5]}});
  // Rings under highlighted search results, and a pulsing ring on the location you opened
@@ -419,6 +421,9 @@ map.on('load',async()=>{
  map.addLayer({id:'clu',type:'symbol',source:'pts',filter:['has','point_count'],layout:{'icon-image':['concat','clu:',['to-string',['get','point_count']],':',TOP],'icon-allow-overlap':true,'icon-ignore-placement':true}});
  map.addLayer({id:'pin',type:'symbol',source:'pts',filter:['!',['has','point_count']],layout:{'icon-image':['concat','pin:',['get','k'],':',['to-string',['get','done']]],'icon-allow-overlap':true,'icon-ignore-placement':true,
   'icon-anchor':'bottom','icon-offset':[0,3],'symbol-sort-key':['-',['get','done']],'symbol-z-order':'viewport-y','icon-size':['interpolate',['linear'],['zoom'],ZO+3,.8,ZO+4.5,1.05,ZO+6,1.25]}});
+ // You are here: blue dot with a soft halo
+ map.addLayer({id:'me-halo',type:'circle',source:'me',paint:{'circle-radius':['interpolate',['linear'],['zoom'],ZO,10,ZO+5,26],'circle-color':'#3b82f6','circle-opacity':.18,'circle-stroke-color':'#3b82f6','circle-stroke-opacity':.35,'circle-stroke-width':1}});
+ map.addLayer({id:'me',type:'circle',source:'me',paint:{'circle-radius':7,'circle-color':'#3b82f6','circle-stroke-color':'#fff','circle-stroke-width':3}});
  map.addLayer({id:'route-stop',type:'symbol',source:'route',filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['concat','rn:',['to-string',['get','n']]],'icon-allow-overlap':true,'icon-offset':[12,-14]}});
  ready=true;draw();hash();
 });
@@ -427,7 +432,7 @@ function pop(m){
  const c=cat(m.k),inR=S.route.includes(m.id),c2=m.k==='place'?'var(--mut)':c.c;
  return `<div class="pop" data-id="${esc(m.id)}"><small style="color:${c2}">${c.n}</small><b>${esc(m.t)}</b><p>${m.k==='place'?'':'Near '+esc(near(m.x,m.y))+' · '}${esc(m.d)}</p>${(r=>r?`<p class="src">Data: <a href="${r[1]}" target="_blank" rel="noopener">${r[2]}</a> · ${r[3]}</p>`:'')(src(m.id))}${m.set?`<p class="src">Set: ${esc(m.set)}</p>`:''}
  <textarea data-note placeholder="Your note">${esc(S.notes[m.id]||'')}</textarea>
- <div class="row">${c.col?`<button data-act="col">${S.col[m.id]?'Collected ✓':'Mark collected'}</button>`:''}<button data-act="route">${inR?'Remove from route':'Add to route'}</button><button data-act="share">Copy link</button>${S.pins.some(p=>p.id===m.id)?(cat(m.k).k!=='mine'?'<button data-act="suggest">Suggest for the map</button>':'')+'<button data-act="del">Delete</button>':''}</div></div>`;
+ <div class="row">${c.col?`<button data-act="col">${S.col[m.id]?'Collected ✓':'Mark collected'}</button>`:''}<button data-act="route">${inR?'Remove from route':'Add to route'}</button><button data-act="share">Copy link</button><button data-act="here" title="Use this as your spot for Near me">I'm here</button>${S.pins.some(p=>p.id===m.id)?(cat(m.k).k!=='mine'?'<button data-act="suggest">Suggest for the map</button>':'')+'<button data-act="del">Delete</button>':''}</div></div>`;
 }
 
 // Hover (mouse only): name and category on pins, what's inside on clusters
@@ -451,6 +456,7 @@ function pins(){
  map.getSource('places').setData({type:'FeatureCollection',features:P});map.getSource('pts').setData({type:'FeatureCollection',features:F});
  const H=[];if(qf)qf.forEach(id=>{const m=byId.get(id);if(m&&id!==focus)H.push(pt(m,{f:0}))});const fm=focus&&byId.get(focus);if(fm)H.push(pt(fm,{f:1}));
  map.getSource('hl').setData({type:'FeatureCollection',features:H});
+ map.getSource('me').setData({type:'FeatureCollection',features:S.me?[pt({id:'me',x:S.me.x,y:S.me.y},{})]:[]});
 }
 // Popups float above the map, so a pin inside a cluster can still show its card
 let cur=null;
@@ -481,8 +487,13 @@ function sets(ms){
  return `<button class="setsBtn" data-act="sets" aria-expanded="${!!S.openSets}">${S.openSets?'▾':'▸'} ${names.length} card sets <small>${on===names.length?'all shown':on+' shown'}</small></button>`
   +(S.openSets?`<div class="sets"><div class="row"><button data-act="setsall">All sets</button><button data-act="setsnone">No sets</button></div>`+names.map(n=>{const a=g[n],d=a.filter(m=>S.col[m.id]).length;
    return `<div class="set"><label><input type="checkbox" data-set="${esc(n)}" ${S.offSet[n]?'':'checked'}><span>${esc(n)}</span><em>${d}/${a.length}</em><b style="--p:${d/a.length*100}%;--c:${cat('card').c}"></b></label><button data-act="setonly" data-id="${esc(n)}" title="Show only this set">Only</button></div>`}).join('')+'</div>':'')}
+function nearby(A){
+ const me=S.me;if(!me){$('near').innerHTML=`<h2>Near me</h2><p class="note" style="margin:0 0 6px">Right-click or long-press the map where you are, or press “I'm here” on any place.</p><div class="row"><button data-act="pickme">${picking?'Tap the map… (Esc to cancel)':'Pick my spot on the map'}</button></div>`;return}
+ const r=A.filter(m=>m.k!=='place'&&vis(m)).map(m=>[Math.hypot(m.x-me.x,m.y-me.y),m]).sort((a,b)=>a[0]-b[0]).slice(0,8);
+ $('near').innerHTML=`<h2>Near me <small>near ${esc(near(me.x,me.y))}</small></h2>`+(r.length?r.map(([,m])=>`<button class="nb" data-act="go" data-id="${esc(m.id)}">${blip(m.k,S.col[m.id])}<span>${esc(m.t)}<small>${esc(cat(m.k).n)}${S.col[m.id]?' · collected':''}</small></span><em>${arrow(me,m)}${dist(me,m)} ${dir(me,m)}</em></button>`).join(''):'<p class="note">Nothing ticked nearby. Switch on a category below.</p>')
+  +`<div class="row"><button data-act="pickme">${picking?'Tap the map…':'Move my spot'}</button><button data-act="clearme">Clear</button></div>`}
 function side(){
- const A=all();
+ const A=all();nearby(A);
  const by={};A.forEach(m=>(by[m.k]||=[]).push(m));
  $('cats').innerHTML=cats.map((c,i)=>{const ms=by[c.k]||[],d=ms.filter(m=>S.col[m.id]).length,p=c.col&&ms.length?d/ms.length*100:0;
   return (c.g!==cats[i-1]?.g?`<h3 class="cats-g">${c.g}</h3>`:'')+`<label class="cat"><input type="checkbox" data-cat="${c.k}" ${S.off[c.k]?'':'checked'}>${blip(c.k)}<span>${c.n}</span><em title="${c.tot?'collected / mapped · '+c.tot+' in the game':''}">${c.lazy&&!lazyDone[c.k]?'loads when on':c.col?d+'/'+ms.length+(c.tot?' of '+c.tot:''):ms.length}</em><b style="--p:${p}%;--c:${c.c}"></b></label>`+(c.k==='card'?sets(ms):'')}).join('');
@@ -546,6 +557,9 @@ ${JSON.stringify(list,null,1)}
  open(u,'_blank','noopener');toast('Opening GitHub…')};
 
 function act(a,id){
+ if(a==='pickme'){picking=!picking;document.body.classList.toggle('picking',picking);if(picking){toast('Tap the map where you are');if(innerWidth<=760)panel(false)}side();return}
+ if(a==='clearme'){delete S.me;save();draw();return}
+ if(a==='here'){const m=find(id);if(m){setMe(m.x,m.y)}return}
  if(a==='sets'){S.openSets=!S.openSets;save();side();return}
  if(a==='setsall'||a==='setsnone'||a==='setonly'){const names=[...new Set(all().filter(m=>m.k==='card'&&m.set).map(m=>m.set))];S.offSet={};
   if(a!=='setsall')names.forEach(n=>{if(a==='setsnone'||n!==id)S.offSet[n]=1});delete S.off.card;save();draw();
@@ -568,7 +582,7 @@ function act(a,id){
   S.route=out.map(p=>p.id);save();draw();toast(`Saved ${(before-mi(out)).toFixed(1)} mi`)}
  else if(a==='all'){S.off={};save();draw()}
  else if(a==='none'){cats.forEach(c=>S.off[c.k]=1);save();draw()}
- else if(a==='nearest'){const c=toPx(map.getCenter());const r=all().filter(m=>!S.off[m.k]&&!S.col[m.id]&&cat(m.k).col).sort((p,q)=>Math.hypot(p.x-c[0],p.y-c[1])-Math.hypot(q.x-c[0],q.y-c[1]))[0];r?go(r.id):toast('No uncollected collectibles in the visible layers')}
+ else if(a==='nearest'){const c=S.me?[S.me.x,S.me.y]:toPx(map.getCenter());const r=all().filter(m=>!S.off[m.k]&&!S.col[m.id]&&cat(m.k).col).sort((p,q)=>Math.hypot(p.x-c[0],p.y-c[1])-Math.hypot(q.x-c[0],q.y-c[1]))[0];r?go(r.id):toast('No uncollected collectibles in the visible layers')}
  else if(a==='addpin'){placing=!placing;document.body.classList.toggle('placing',placing);$('addBtn').textContent=placing?'Click the map… (Esc to cancel)':'Place on map';if(placing&&innerWidth<=760)panel(false)}
  else if(a==='logcopy')copy($('log').value);
  else if(a==='logclr')$('log').value='';
@@ -593,7 +607,13 @@ $('side').addEventListener('input',e=>{const t=e.target;
  if(t.id==='q')results();
  else if(t.dataset.pin){const p=S.pins.find(p=>p.id===t.dataset.pin);if(p){p.t=t.value||cat(p.k).one;save()}}});
 
+function setMe(x,y){S.me={x,y};picking=false;document.body.classList.remove('picking');save();draw();toast(`Your spot: near ${near(x,y)}`);if(innerWidth<=760)panel(true);tab('layers')}
+map.on('contextmenu',e=>{e.preventDefault?.();const[x,y]=toPx(e.lngLat);if(x>=0&&y>=0&&x<=MW&&y<=MH)setMe(x,y)});
+// Long-press on touch screens sets your spot too
+let lp=null;map.on('touchstart',e=>{if(e.points.length!==1)return;const p=e.point;clearTimeout(lp);lp=setTimeout(()=>{const[x,y]=toPx(map.unproject(p));if(x>=0&&y>=0&&x<=MW&&y<=MH)setMe(x,y)},600)});
+['touchend','touchmove','touchcancel','dragstart','zoomstart'].forEach(ev=>map.on(ev,()=>clearTimeout(lp)));
 map.on('click',e=>{const[x,y]=toPx(e.lngLat);
+ if(picking){if(x>=0&&y>=0&&x<=MW&&y<=MH)setMe(x,y);return}
  if(!placing&&!dev){const f=ready&&map.queryRenderedFeatures(e.point,{layers:['clu','pin','place']})[0];if(!f)return;
   if(f.layer.id==='clu'){map.getSource('pts').getClusterExpansionZoom(f.properties.cluster_id).then(z=>map.easeTo({center:f.geometry.coordinates,zoom:Math.min(z+.2,ZO+6),duration:600}));return}
   return openPin(f.properties.id)}
@@ -614,14 +634,14 @@ addEventListener('keydown',e=>{
  else if(k==='p'){tab('add');act('addpin')}
  else if(k==='d'){dev=!dev;$('dev').checked=dev;toast(dev?'Logger on':'Logger off')}
  else if(k==='3')$('v3d').click();
- else if(k==='escape'){if(placing)act('addpin');cur?.remove()}});
+ else if(k==='escape'){if(placing)act('addpin');if(picking)act('pickme');cur?.remove()}});
 const hash=()=>{const h=location.hash.slice(1);if(h.startsWith('m-'))go(h.slice(2))};
 addEventListener('hashchange',hash);
 // 3D: tilt the map itself (smooth, same pins and popups)
 $('v3d').onclick=()=>{const on=map.getPitch()<10;map.easeTo({pitch:on?60:0,bearing:on?-17:0,duration:900});$('v3d').setAttribute('aria-pressed',on)};
 map.on('pitchend',()=>$('v3d').setAttribute('aria-pressed',map.getPitch()>=10));
 
-window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map,lnglat,toPx};
+window.LMK={all,find,cat,vis,pop,act,S:()=>S,save,MW,MH,PPM,map,lnglat,toPx,pinSVG};
 // Shared marker files: our own, Open GTA 6 Map (CC BY 4.0), GTAVIMap by jeanropke (data reuse allowed)
 const DATA=['data/markers.json','data/open-gta6-map.json','data/gtavimap.json'];
 const H=window.claude?.hot;H?.snapshot?.(()=>S);

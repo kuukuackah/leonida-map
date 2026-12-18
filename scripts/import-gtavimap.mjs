@@ -53,14 +53,16 @@ const CAT = {
   native_classified_casual_street: 'store', native_classified_footwear: 'store', native_classified_souvenir_swimwear: 'store', native_classified_sportswear: 'store',
   native_region_electronics: 'store', native_region_formal: 'store', native_region_souvenir_swimwear: 'store', native_region_thrift: 'store', native_tattoos: 'store',
   native_region_bars: 'food', native_region_cafes_takeout: 'food', native_region_food_kiosks: 'food', native_region_juice_bars: 'food', native_region_street_food: 'food',
-  ferry_terminals: 'transport', garages: 'transport', gas_stations: 'transport', native_mod_shops: 'transport', native_region_car_washes: 'transport',
-  native_region_electric_chargers: 'transport', native_world_bus_stops: 'transport', native_world_fuel_pumps: 'transport', purchasable_garages: 'transport',
+  ferry_terminals: 'transport', garages: 'transport', gas_stations: 'gas', native_mod_shops: 'transport', native_region_car_washes: 'transport',
+  native_region_electric_chargers: 'ev', native_world_bus_stops: 'transport', native_world_fuel_pumps: 'gas', purchasable_garages: 'transport',
   rental_vehicles: 'transport', train_stations: 'transport', native_pay_n_spray: 'fence',
   standout_vehicles: 'vehicle', moses_vehicles: 'vehicle', randy_vehicles: 'vehicle', native_vehicle_spawns: 'vehicle'
 };
 const GROUP = { collectible_cards: 'card', random_encounters: 'event', easter_eggs: 'easteregg', native_vehicle_unique: 'vehicle' };
 // For these categories GTAVIMap's entries replace matching Open GTA 6 Map ones (exact names, variants and stories)
 const SUPERSEDE = new Set(['weapon', 'vehicle']);
+// Places where several points mean one spot (each fuel pump, each charger): keep one per 30 px
+const ONE_PER_SPOT = new Set(['gas', 'ev', 'atm', 'transport']);
 const LEGENDARY = ['alligator_golf_course_legendary', 'alligator_legendary', 'bear_black_legendary', 'boar_legendary', 'coyote_legendary', 'crocodile_legendary', 'deer_legendary', 'fox_legendary', 'panther_legendary'];
 
 const get = async p => { const r = await fetch(`${BASE}/${p}`); if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return r.json(); };
@@ -84,6 +86,7 @@ function push(o, into = out) {
   if (o.k !== 'card' && o.k !== 'spawn') {
     const near = (byK[o.k] || []).filter(p => Math.hypot(p.x - x, p.y - y) < NEAR);
     if (near.length && !SUPERSEDE.has(o.k)) { skipped.dup++; return; }
+    if (ONE_PER_SPOT.has(o.k) && into.some(p => p.k === o.k && Math.hypot(p.x - x, p.y - y) < NEAR)) { skipped.dup++; return; }
     if (near.length) { const p = near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (!drop.has(p.id)) { drop.add(p.id); skipped.replaced++; } }
   }
   let id = ('d-jr-' + slug(o.key)).slice(0, 60), n = 2;

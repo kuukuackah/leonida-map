@@ -18,6 +18,8 @@ const F = { X: [13.100971873976107, 0.00957639965879764, -2308.27605158792], Y: 
 const toXY = (u, v) => [Math.round(F.X[0] * u + F.X[1] * v + F.X[2]), Math.round(F.Y[0] * u + F.Y[1] * v + F.Y[2])];
 
 // Their kind -> our category key (same key unless listed)
+// Some types get their own category here (their kind is too broad)
+const TYPE = { 'Gas station': 'gas', 'EV charger': 'ev', 'ATM': 'atm' };
 const KIND = { underwater: 'under', meteorite: 'meteor', doubloon: 'coin', magazine: 'book', safehouse: 'safe', shop: 'store', store: 'stickup', safe: 'safebox', other: 'misc' };
 
 const get = async f => { const r = await fetch(`${BASE}/${f}`); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); };
@@ -34,7 +36,7 @@ const out = [], skipped = { kind: {}, outside: 0, builtIn: 0, dupPlace: 0, badId
 const seenIds = new Set();
 
 function add(o, isPlace) {
-  const k = KIND[o.kind] || o.kind;
+  const k = TYPE[o.type] || KIND[o.kind] || o.kind;
   if (!ours.has(k) || k === 'place' || k === 'mine') { skipped.kind[o.kind] = (skipped.kind[o.kind] || 0) + 1; return; }
   const [x, y] = toXY(o.x, o.y);
   if (x < 0 || y < 0 || x > MW || y > MH) { skipped.outside++; return; }

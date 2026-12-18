@@ -97,6 +97,10 @@ node scripts/import-gtavimap.mjs
 node scripts/validate-data.mjs
 ```
 
+## Icons
+
+Category symbols are from [Lucide](https://lucide.dev) (ISC licence, `licenses/lucide-ISC.txt`); the gun, basketball and parachute are drawn for this map. They show the same things as the game's icons, but they are not Rockstar's artwork.
+
 ## Notes
 
 - The map image is Rockstar Games' artwork. This project is unofficial, non-commercial and not affiliated with Rockstar or Take-Two.
