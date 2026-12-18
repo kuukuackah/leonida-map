@@ -7,7 +7,8 @@ An unofficial, fan-made interactive map of Leonida (GTA VI). Plain HTML, CSS and
 | Path | What it is |
 |---|---|
 | `index.html` | The whole app |
-| `tiles/{z}/{x}/{y}.jpg` | The official map cut into 512 px tiles (zoom 0–4) |
+| `tiles/{z}/{x}/{y}.jpg` | The official map cut into 512 px tiles (zoom 0–5; zoom 5 is full resolution), with a light colour and sharpness boost |
+| `scripts/make-tiles.swift` | Re-cuts the tiles from the HD map image (macOS): `swift scripts/make-tiles.swift <map.jpg> tiles` |
 | `data/markers.json` | Shared markers that every visitor sees |
 | `data/open-gta6-map.json` | About 10,000 locations from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (CC BY 4.0), converted to this map |
 | `scripts/import-open-gta6-map.mjs` | Re-imports that file from their latest data |

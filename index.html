@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Inter:wght@400;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#12171d;--ink:#e9eef2;--mut:#8fa0ad;--line:#26303a;--card:#1a2129;--acc:#ff4f7b;--sea:#04aeca}
+:root{color-scheme:dark;--bg:#12171d;--ink:#e9eef2;--mut:#8fa0ad;--line:#26303a;--card:#1a2129;--acc:#ff4f7b;--sea:#00b0da}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
@@ -322,9 +322,10 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const defaults=()=>{S.seen=S.seen||{};cats.forEach(c=>{if(!S.seen[c.k]){S.seen[c.k]=1;if(c.off)S.off[c.k]=1}})};defaults();
 const all=()=>M.concat(D,S.pins.map(p=>({...p,k:p.k||'mine',d:p.d||'Added by you'})));
 const find=id=>all().find(m=>m.id===id);
-// A search shown on the map (qf = matching ids) overrides the category switches until it's cleared
-let qf=null;
-const vis=m=>(qf?qf.has(m.id):!S.off[m.k])&&!(S.hide&&S.col[m.id]);
+// Search results are highlighted on top of what you've ticked (qf = matching ids); they never untick anything.
+// focus = the location you just opened from a search or link: always shown, with a pulsing ring.
+let qf=null,focus=null;
+const vis=m=>(!S.off[m.k]||(qf&&qf.has(m.id))||m.id===focus)&&!(S.hide&&S.col[m.id]&&m.id!==focus);
 // Everyday words people search with, per category
 const ALIAS={weapon:'gun guns firearm firearms arms rifle pistol shotgun smg ammu',range:'gun guns shooting',safebox:'money cash vault',towatm:'money cash atm',atm:'money cash',bank:'money cash heist vault',
  payday:'money cash loan',loot:'box crate chest yellow',package:'drugs stash weed cocaine',vehicle:'car cars ride',spawn:'car cars vehicle vehicles ride boat bike',wyman:'car cars',animal:'legendary hunt hunting',hunting:'animal animals hunt',
@@ -342,7 +343,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clear
 const copy=(t,box)=>{if(box)$(box).value=t;navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Copy blocked here. Select the text and copy it'))};
 
 // ---- Map: MapLibre GL draws tiles and pins on the GPU, so zooming and panning stay smooth.
-// Our tiles are a 512 px pyramid (z0-4). The map sits in one zoom-2 tile of the Web Mercator world (offset tile 1,1), so
+// Our tiles are a 512 px pyramid (z0-5, z4 = our coordinate space). The map sits in one zoom-2 tile of the Web Mercator world (offset tile 1,1), so
 // there is room around it: MapLibre zoom = our zoom + ZO, and a tiny tile protocol maps requests back to our files.
 const ZO=2,W4=512*2**Z*2**ZO,OFF=.25;
 const lnglat=(x,y)=>new maplibregl.MercatorCoordinate(OFF+x/W4,OFF+y/W4).toLngLat().toArray();
@@ -350,21 +351,34 @@ const toPx=l=>{const m=maplibregl.MercatorCoordinate.fromLngLat(l);return[Math.r
 const NW=lnglat(0,0),SE=lnglat(MW,MH),PAD=lnglat(-MW*.3,-MH*.15),PAD2=lnglat(MW*1.3,MH*1.15);
 const BASE=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
 maplibregl.addProtocol('leo',async(p,ac)=>{const[z,x,y]=p.url.slice(6).split('/').map(Number),zo=z-ZO,o=2**zo;
- const r=await fetch(`${BASE}tiles/${zo}/${x-o}/${y-o}.jpg`,{signal:ac.signal});if(!r.ok)throw new Error('tile '+r.status);return{data:await r.arrayBuffer()}});
-const map=new maplibregl.Map({container:'map',attributionControl:false,renderWorldCopies:false,minZoom:ZO-1,maxZoom:ZO+6.5,maxPitch:70,
+ const r=await fetch(`${BASE}tiles/${zo}/${x-o}/${y-o}.jpg?v=2`,{signal:ac.signal});if(!r.ok)throw new Error('tile '+r.status);return{data:await r.arrayBuffer()}});
+const map=new maplibregl.Map({container:'map',attributionControl:false,renderWorldCopies:false,minZoom:ZO-1,maxZoom:ZO+7,maxPitch:70,
  bounds:[[NW[0],SE[1]],[SE[0],NW[1]]],fitBoundsOptions:{padding:16},maxBounds:[[PAD[0],PAD2[1]],[PAD2[0],PAD[1]]],dragRotate:true,touchPitch:true,
- style:{version:8,sources:{tiles:{type:'raster',tiles:['leo://{z}/{x}/{y}'],tileSize:512,minzoom:ZO,maxzoom:ZO+4,bounds:[NW[0],SE[1],SE[0],NW[1]]}},
-  layers:[{id:'sea',type:'background',paint:{'background-color':'#04aeca'}},{id:'tiles',type:'raster',source:'tiles',paint:{'raster-fade-duration':150}}]}});
+ style:{version:8,sources:{tiles:{type:'raster',tiles:['leo://{z}/{x}/{y}'],tileSize:512,minzoom:ZO,maxzoom:ZO+5,bounds:[NW[0],SE[1],SE[0],NW[1]]}},
+  layers:[{id:'sea',type:'background',paint:{'background-color':'#00b0da'}},{id:'tiles',type:'raster',source:'tiles',paint:{'raster-fade-duration':150}}]}});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
 map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Map: Rockstar Games · Locations: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap</a> by jeanropke, positions converted'}),'bottom-left');
 
-// Pin images, drawn once per category (normal and collected) from the same colours and icons as the sidebar
-const pinSVG=(k,done)=>{const c=cat(k),s=k==='place'?22:32,b=s+10,r=s/2-1.5,f=c.ic||ink(c.c),em=c.e&&!I[k];
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${b*2}" height="${b*2}" viewBox="0 0 ${b} ${b}"><defs><radialGradient id="g" cx=".35" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
- <filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".5"/></filter>${done?'<filter id="d"><feColorMatrix type="saturate" values=".12"/></filter>':''}</defs>
- <g opacity="${done?.5:1}" ${done?'filter="url(#d)"':''}><g filter="url(#s)"><circle cx="${b/2}" cy="${b/2}" r="${r+.6}" fill="#0b0f13" fill-opacity=".55"/><circle cx="${b/2}" cy="${b/2}" r="${r}" fill="${c.c}" stroke="#fff" stroke-width="${k==='place'?2:2.5}"/></g><circle cx="${b/2}" cy="${b/2}" r="${r-1}" fill="url(#g)"/>
- ${em?`<text x="${b/2}" y="${b/2+1}" font-size="${s*.53}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${c.e}</text>`
-   :`<svg x="${b/2-s*.3}" y="${b/2-s*.3}" width="${s*.6}" height="${s*.6}" viewBox="0 0 24 24" fill="${f}">${I[k]||I.mine}</svg>`}</g></svg>`};
+// Pin images, drawn once per category (normal and collected). Loot and activities are teardrop map pins whose tip marks
+// the spot; places are small round dots. Collected pins turn grey with a green check.
+const shade=(h,f)=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(f<0?v*(1+f):v+(255-v)*f));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')};
+const glyph=(k,cx,cy,s)=>{const c=cat(k),em=c.e&&!I[k];return em
+  ?`<text x="${cx}" y="${cy+1}" font-size="${s}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${c.e}</text>`
+  :`<svg x="${cx-s*.55}" y="${cy-s*.55}" width="${s*1.1}" height="${s*1.1}" viewBox="0 0 24 24" fill="${c.ic||ink(c.c)}">${I[k]||I.mine}</svg>`};
+const pinSVG=(k,done)=>{const c=cat(k),col=c.c,id=k+(done?1:0);
+ if(k==='place'){const b=32,r=9.5;return `<svg xmlns="http://www.w3.org/2000/svg" width="${b*2}" height="${b*2}" viewBox="0 0 ${b} ${b}"><defs><filter id="s${id}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.3" flood-opacity=".55"/></filter></defs>
+  <g filter="url(#s${id})"><circle cx="16" cy="16" r="${r}" fill="#fff" stroke="#12171d" stroke-width="1.6"/></g>${glyph(k,16,16,10)}</svg>`}
+ const W=40,Hh=52,cx=W/2,cy=17,r=13.5,tip=46;
+ const body=`M${cx} ${tip} C${cx-3} ${cy+r*1.02} ${cx-r} ${cy+r*.62} ${cx-r} ${cy} A${r} ${r} 0 1 1 ${cx+r} ${cy} C${cx+r} ${cy+r*.62} ${cx+3} ${cy+r*1.02} ${cx} ${tip}Z`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${Hh*2}" viewBox="0 0 ${W} ${Hh}"><defs>
+  <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(col,.28)}"/><stop offset=".55" stop-color="${col}"/><stop offset="1" stop-color="${shade(col,-.32)}"/></linearGradient>
+  <radialGradient id="h${id}" cx=".38" cy=".28" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="s${id}" x="-40%" y="-30%" width="180%" height="170%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".5"/></filter>
+  ${done?`<filter id="d${id}"><feColorMatrix type="saturate" values=".1"/></filter>`:''}</defs>
+  <ellipse cx="${cx}" cy="${tip+1.5}" rx="6" ry="2.2" fill="#000" opacity=".35"/>
+  <g ${done?`filter="url(#d${id})" opacity=".62"`:''}><g filter="url(#s${id})"><path d="${body}" fill="url(#g${id})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></g>
+  <circle cx="${cx}" cy="${cy}" r="${r-3.2}" fill="#0b0f13" fill-opacity=".22"/><circle cx="${cx}" cy="${cy-1}" r="${r-1.5}" fill="url(#h${id})"/>${glyph(k,cx,cy,c.e&&!I[k]?14:13)}</g>
+  ${done?`<g transform="translate(${cx+9} 5)"><circle r="6.5" fill="#22c55e" stroke="#fff" stroke-width="1.8"/><path d="M-3 0 l2.1 2.2 L3.2-2.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`:''}</svg>`};
 const loadImg=(id,svg)=>new Promise(res=>{const im=new Image();im.onload=()=>{if(!map.hasImage(id))map.addImage(id,im,{pixelRatio:2});res()};im.onerror=res;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 // Cluster bubbles and route numbers are drawn on demand, when the map first asks for them
 const bubble=(n,c)=>{const s=n<50?34:n<500?42:50,b=s+14,cv=document.createElement('canvas');cv.width=cv.height=b*2;const x=cv.getContext('2d');x.scale(2,2);
@@ -389,11 +403,15 @@ map.on('load',async()=>{
  map.addSource('pts',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:ZO+3,clusterRadius:55,
   clusterProperties:Object.fromEntries(KEYS.map(k=>[k,['+',['case',['==',['get','k'],k],1,0]]]))});
  map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ map.addSource('hl',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  map.addLayer({id:'place',type:'symbol',source:'places',layout:{'icon-image':'pin:place:0','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],ZO,.42,ZO+1.6,.55,ZO+2.2,1]}});
  map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round'},paint:{'line-color':'#ff4f7b','line-width':4,'line-dasharray':[1.5,1.5]}});
+ // Rings under highlighted search results, and a pulsing ring on the location you opened
+ map.addLayer({id:'hl',type:'circle',source:'hl',filter:['!=',['get','f'],1],paint:{'circle-radius':['interpolate',['linear'],['zoom'],ZO,7,ZO+4,19],'circle-color':'#ffd23f','circle-opacity':.28,'circle-stroke-color':'#ffd23f','circle-stroke-width':2,'circle-blur':.15}});
+ map.addLayer({id:'focus',type:'circle',source:'hl',filter:['==',['get','f'],1],paint:{'circle-radius':24,'circle-color':'#ff4f7b','circle-opacity':.18,'circle-stroke-color':'#ff4f7b','circle-stroke-width':3}});
  map.addLayer({id:'clu',type:'symbol',source:'pts',filter:['has','point_count'],layout:{'icon-image':['concat','clu:',['to-string',['get','point_count']],':',TOP],'icon-allow-overlap':true,'icon-ignore-placement':true}});
- map.addLayer({id:'pin',type:'symbol',source:'pts',filter:['!',['has','point_count']],layout:{'icon-image':['concat','pin:',['get','k'],':',['to-string',['get','done']]],'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','done'],
-  'icon-size':['interpolate',['linear'],['zoom'],ZO+3,.85,ZO+5,1]}});
+ map.addLayer({id:'pin',type:'symbol',source:'pts',filter:['!',['has','point_count']],layout:{'icon-image':['concat','pin:',['get','k'],':',['to-string',['get','done']]],'icon-allow-overlap':true,'icon-ignore-placement':true,
+  'icon-anchor':'bottom','icon-offset':[0,3],'symbol-sort-key':['-',['get','done']],'symbol-z-order':'viewport-y','icon-size':['interpolate',['linear'],['zoom'],ZO+3,.8,ZO+4.5,1.05,ZO+6,1.25]}});
  map.addLayer({id:'route-stop',type:'symbol',source:'route',filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['concat','rn:',['to-string',['get','n']]],'icon-allow-overlap':true,'icon-offset':[12,-14]}});
  ready=true;draw();hash();
 });
@@ -416,7 +434,7 @@ for(const L of ['pin','place','clu']){
  map.on('mouseenter',L,()=>map.getCanvas().style.cursor=placing||dev?'crosshair':'pointer');
  map.on('mouseleave',L,()=>{map.getCanvas().style.cursor='';tipBox.remove()});
  if(HOVER)map.on('mousemove',L,e=>{const f=e.features[0];if(cur&&L!=='clu'&&cur._id===f.properties.id)return tipBox.remove();
-  const m=L==='clu'?null:byId.get(f.properties.id);tipBox.setOffset(L==='clu'?28:L==='place'?12:20).setLngLat(f.geometry.coordinates).setHTML(L==='clu'?cluTip(f.properties):m?tip(m):'').addTo(map)});
+  const m=L==='clu'?null:byId.get(f.properties.id);tipBox.setOffset(L==='clu'?28:L==='place'?12:[0,-46]).setLngLat(f.geometry.coordinates).setHTML(L==='clu'?cluTip(f.properties):m?tip(m):'').addTo(map)});
 }
 
 // Data -> map sources. Hidden categories are left out of the source, so clusters only count what you can see.
@@ -424,17 +442,23 @@ function pins(){
  if(!ready)return;const P=[],F=[];byId=new Map();
  for(const m of all()){byId.set(m.id,m);if(!vis(m))continue;(m.k==='place'?P:F).push(pt(m,{id:m.id,k:m.k,done:S.col[m.id]?1:0}))}
  map.getSource('places').setData({type:'FeatureCollection',features:P});map.getSource('pts').setData({type:'FeatureCollection',features:F});
+ const H=[];if(qf)qf.forEach(id=>{const m=byId.get(id);if(m&&id!==focus)H.push(pt(m,{f:0}))});const fm=focus&&byId.get(focus);if(fm)H.push(pt(fm,{f:1}));
+ map.getSource('hl').setData({type:'FeatureCollection',features:H});
 }
 // Popups float above the map, so a pin inside a cluster can still show its card
 let cur=null;
 function openPin(id){
  const m=find(id);if(!m)return;tipBox.remove();if(cur)cur.remove();
- cur=new maplibregl.Popup({offset:m.k==='place'?12:18,maxWidth:'290px',focusAfterOpen:false}).setLngLat(LL(m)).setHTML(pop(m)).addTo(map);cur._id=id;
+ cur=new maplibregl.Popup({offset:m.k==='place'?12:{bottom:[0,-44],'bottom-left':[0,-44],'bottom-right':[0,-44],top:[0,6],'top-left':[0,6],'top-right':[0,6],left:[14,-22],right:[-14,-22]},maxWidth:'290px',focusAfterOpen:false}).setLngLat(LL(m)).setHTML(pop(m)).addTo(map);cur._id=id;
  bindPop(cur,id);cur.on('close',()=>{if(cur&&cur._id===id)cur=null});
 }
 function bindPop(p,id){const el=p.getElement();if(!el)return;
  el.onclick=ev=>{const b=ev.target.closest('[data-act]');if(b)act(b.dataset.act,id)};
  const ta=el.querySelector('[data-note]');if(ta)ta.oninput=()=>{ta.value.trim()?S.notes[id]=ta.value:delete S.notes[id];save()}}
+// Pulse the focus ring for a few seconds after opening a location
+let pulseT=0;function pulse(){if(!ready)return;const t0=performance.now();cancelAnimationFrame(pulseT);
+ const step=t=>{const k=Math.max(0,(t-t0)/1000);if(k>6){map.setPaintProperty('focus','circle-radius',22);map.setPaintProperty('focus','circle-stroke-opacity',1);return}
+  const w=(k%1.2)/1.2;map.setPaintProperty('focus','circle-radius',18+w*22);map.setPaintProperty('focus','circle-stroke-opacity',1-w*.8);pulseT=requestAnimationFrame(step)};pulseT=requestAnimationFrame(step)}
 function draw(){defaults();lazy(cats.filter(c=>!S.off[c.k]).map(c=>c.k));pins();drawRoute();side()}
 function drawRoute(){
  if(!ready)return;const pts=S.route.map(find).filter(Boolean),F=pts.map((p,i)=>pt(p,{n:i+1}));
@@ -460,26 +484,26 @@ function side(){
 }
 function results(){
  const q=$('q').value.trim();if(q.length>2)lazy(cats.map(c=>c.k));
- if(!q){$('res').innerHTML=qf?`<p class="qchip">Showing search on the map <button data-act="qclear">Clear</button></p>`:'';return}
+ if(!q){$('res').innerHTML=qf?`<p class="qchip">Highlighting ${qf.size} on the map <button data-act="qclear">Clear</button></p>`:'';return}
  const w=words(q),R=rx(w),cs=cats.filter(c=>c.k!=='place'&&R.every(x=>x.test(c.n+' '+(ALIAS[c.k]||''))));
  // Best first: the categories the words name, then names that match, then matches only in descriptions
  const inC=new Set(cs.map(c=>c.k)),score=m=>(inC.has(m.k)?0:2)+(R.every(x=>x.test(m.t))?0:1);
  const all_=matches(q).map((m,i)=>[score(m),i,m]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(e=>e[2]);
  const n={};all_.forEach(m=>n[m.k]=(n[m.k]||0)+1);cs.sort((a,b)=>(n[b.k]||0)-(n[a.k]||0));
  const main=cs[0];
- $('res').innerHTML=(qf?`<p class="qchip">Showing ${qf.size} on the map <button data-act="qclear">Clear</button></p>`:'')
-  +(main?`<button class="qall" data-act="only" data-id="${main.k}">Show the ${n[main.k]||0} ${esc(main.n)}</button>`:'')
-  +(cs.length>1?`<div class="qcats">${cs.slice(1).map(c=>`<button data-act="only" data-id="${c.k}">${blip(c.k)}<span>Show ${esc(c.n)}</span><small>${n[c.k]||0}</small></button>`).join('')}</div>`:'')
-  +(all_.length?`<button class="${main?'qmore':'qall'}" data-act="qshow">Show all ${all_.length} matches${main?' (any category)':''} on the map</button>`:'')
-  +(all_.length?all_.slice(0,30).map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join('')+(all_.length>30?`<p class="note">+ ${all_.length-30} more. Use “Show all” to see them on the map.</p>`:''):'<p class="note">Nothing matches.</p>');
+ $('res').innerHTML=(qf?`<p class="qchip">Highlighting ${qf.size} on the map <button data-act="qclear">Clear</button></p>`:'')
+  +(main?`<button class="qall" data-act="only" data-id="${main.k}">Highlight the ${n[main.k]||0} ${esc(main.n)}</button>`:'')
+  +(cs.length>1?`<div class="qcats">${cs.slice(1).map(c=>`<button data-act="only" data-id="${c.k}">${blip(c.k)}<span>Highlight ${esc(c.n)}</span><small>${n[c.k]||0}</small></button>`).join('')}</div>`:'')
+  +(all_.length?`<button class="${main?'qmore':'qall'}" data-act="qshow">Highlight all ${all_.length} matches${main?' (any category)':''}</button>`:'')
+  +(all_.length?all_.slice(0,30).map(m=>`<button data-act="go" data-id="${esc(m.id)}"><span>${esc(m.t)}</span><small>${esc(cat(m.k).n)}${S.col[m.id]?' ✓':''}</small></button>`).join('')+(all_.length>30?`<p class="note">+ ${all_.length-30} more. Use “Highlight” to see them all on the map.</p>`:''):'<p class="note">Nothing matches.</p>');
 }
 // Fit the map around a set of markers
 const fitTo=ms=>{if(!ms.length)return;let a=[1e9,1e9,-1e9,-1e9];ms.forEach(m=>{a=[Math.min(a[0],m.x),Math.min(a[1],m.y),Math.max(a[2],m.x),Math.max(a[3],m.y)]});
  const p=lnglat(a[0],a[1]),q=lnglat(a[2],a[3]);map.fitBounds([[p[0],q[1]],[q[0],p[1]]],{padding:60,maxZoom:ZO+4,duration:800});if(innerWidth<=760)panel(false)};
 function go(id){
  const m=find(id);if(!m)return;
- delete S.off[m.k];if(S.hide&&S.col[m.id])S.hide=false;if(qf&&!qf.has(id))qf.add(id);
- save();draw();
+ focus=id;
+ draw();pulse();
  map.flyTo({center:LL(m),zoom:Math.max(map.getZoom(),ZO+(m.k==='place'?2.5:4.2)),duration:900,essential:true});map.once('moveend',()=>openPin(id));
  if(innerWidth<=760)panel(false);
 }
@@ -508,9 +532,9 @@ ${JSON.stringify(list,null,1)}
  open(u,'_blank','noopener');toast('Opening GitHub…')};
 
 function act(a,id){
- if(a==='qshow'){const ms=matches($('q').value);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Showing ${ms.length} matches`);return}
- if(a==='qclear'){qf=null;draw();toast('Showing your categories again');return}
- if(a==='only'){qf=null;cats.forEach(c=>{if(c.k!=='place')S.off[c.k]=1});delete S.off[id];save();draw();fitTo(all().filter(m=>m.k===id));toast(`Showing ${cat(id).n}`);return}
+ if(a==='qshow'){const ms=matches($('q').value);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Highlighting ${ms.length} matches`);return}
+ if(a==='qclear'){qf=null;focus=null;draw();toast('Highlights cleared');return}
+ if(a==='only'){const ms=all().filter(m=>m.k===id);qf=new Set(ms.map(m=>m.id));draw();fitTo(ms);toast(`Highlighting ${ms.length} ${cat(id).n.toLowerCase()}`);return}
  if(a==='col'){S.col[id]?delete S.col[id]:S.col[id]=1;save();draw();reopen(id);toast(S.col[id]?'Marked collected':'Unmarked')}
  else if(a==='route'){const i=S.route.indexOf(id);i<0?S.route.push(id):S.route.splice(i,1);save();drawRoute();side();reopen(id);toast(i<0?'Added to route':'Removed from route')}
  else if(a==='share')copy(location.href.split('#')[0]+'#m-'+id,'io');
