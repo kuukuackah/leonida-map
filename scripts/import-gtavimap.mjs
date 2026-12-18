@@ -49,20 +49,20 @@ const CAT = {
   native_operation_san4san: 'gang', native_operation_the_guardia_brothers: 'gang',
   // places and services
   native_world_atms: 'atm', keypad_doors: 'door', native_region_clubs: 'food', native_region_gyms: 'leisure',
-  native_gun_stores: 'store', native_hair_beauty: 'store', native_shops: 'store',
-  native_classified_casual_street: 'store', native_classified_footwear: 'store', native_classified_souvenir_swimwear: 'store', native_classified_sportswear: 'store',
-  native_region_electronics: 'store', native_region_formal: 'store', native_region_souvenir_swimwear: 'store', native_region_thrift: 'store', native_tattoos: 'store',
+  native_gun_stores: 'ammu', native_hair_beauty: 'hair', native_shops: 'store',
+  native_classified_casual_street: 'clothes', native_classified_footwear: 'clothes', native_classified_souvenir_swimwear: 'clothes', native_classified_sportswear: 'clothes',
+  native_region_electronics: 'store', native_region_formal: 'clothes', native_region_souvenir_swimwear: 'clothes', native_region_thrift: 'clothes', native_tattoos: 'tattoo',
   native_region_bars: 'food', native_region_cafes_takeout: 'food', native_region_food_kiosks: 'food', native_region_juice_bars: 'food', native_region_street_food: 'food',
-  ferry_terminals: 'transport', garages: 'transport', gas_stations: 'gas', native_mod_shops: 'transport', native_region_car_washes: 'transport',
+  ferry_terminals: 'transport', garages: 'transport', gas_stations: 'gas', native_mod_shops: 'modshop', native_region_car_washes: 'transport',
   native_region_electric_chargers: 'ev', native_world_bus_stops: 'transport', native_world_fuel_pumps: 'gas', purchasable_garages: 'transport',
-  rental_vehicles: 'transport', train_stations: 'transport', native_pay_n_spray: 'fence',
+  rental_vehicles: 'transport', train_stations: 'transport', native_pay_n_spray: 'spray',
   standout_vehicles: 'vehicle', moses_vehicles: 'vehicle', randy_vehicles: 'vehicle', native_vehicle_spawns: 'vehicle'
 };
 const GROUP = { collectible_cards: 'card', random_encounters: 'event', easter_eggs: 'easteregg', native_vehicle_unique: 'vehicle' };
 // For these categories GTAVIMap's entries replace matching Open GTA 6 Map ones (exact names, variants and stories)
 const SUPERSEDE = new Set(['weapon', 'vehicle']);
 // Places where several points mean one spot (each fuel pump, each charger): keep one per 30 px
-const ONE_PER_SPOT = new Set(['gas', 'ev', 'atm', 'transport']);
+const ONE_PER_SPOT = new Set(['gas', 'ev', 'atm', 'transport', 'spray', 'ammu', 'modshop', 'clothes', 'hair', 'tattoo']);
 const LEGENDARY = ['alligator_golf_course_legendary', 'alligator_legendary', 'bear_black_legendary', 'boar_legendary', 'coyote_legendary', 'crocodile_legendary', 'deer_legendary', 'fox_legendary', 'panther_legendary'];
 
 const get = async p => { const r = await fetch(`${BASE}/${p}`); if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return r.json(); };

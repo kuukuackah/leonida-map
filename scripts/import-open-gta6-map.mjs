@@ -19,7 +19,8 @@ const toXY = (u, v) => [Math.round(F.X[0] * u + F.X[1] * v + F.X[2]), Math.round
 
 // Their kind -> our category key (same key unless listed)
 // Some types get their own category here (their kind is too broad)
-const TYPE = { 'Gas station': 'gas', 'EV charger': 'ev', 'ATM': 'atm' };
+const TYPE = { 'Gas station': 'gas', 'EV charger': 'ev', 'ATM': 'atm', "Pay 'n' Spray": 'spray', 'Ammu-Nation': 'ammu', 'Mod shop': 'modshop',
+  'Clothes shop': 'clothes', 'Shoe shop': 'clothes', 'Hair salon': 'hair', 'Tattoo parlour': 'tattoo', 'Police station': 'police', 'Hospital': 'hospital' };
 const KIND = { underwater: 'under', meteorite: 'meteor', doubloon: 'coin', magazine: 'book', safehouse: 'safe', shop: 'store', store: 'stickup', safe: 'safebox', other: 'misc' };
 
 const get = async f => { const r = await fetch(`${BASE}/${f}`); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); };
